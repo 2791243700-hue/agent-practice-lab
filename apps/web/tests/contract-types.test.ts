@@ -48,5 +48,5 @@ test("generated union discriminators match every JSON wire constant", () => {
       checked++;
     }
   }
-  assert.equal(checked, 28);
+  assert.equal(checked, 32);
 });

@@ -27,4 +27,6 @@ export const toolLabels = {
   lookup_course: "查询课程安排",
   propose_plan: "提交计划",
   save_todos: "保存待办清单",
+  remember_preference: "请求保存长期偏好",
+  arrange_memory_todos: "整理本轮待办",
 };

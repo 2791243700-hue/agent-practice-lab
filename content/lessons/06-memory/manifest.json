@@ -1,0 +1,68 @@
+{
+  "schema_version": "0.1.0",
+  "id": "06-memory",
+  "version": "1.0.0",
+  "order": 6,
+  "title": "让 Agent 拥有记忆能力",
+  "description": "批准保存一条长期偏好，对比新会话和删除后的结果。",
+  "objectives": [
+    "区分单次要求与经批准的长期偏好。",
+    "用新会话验证偏好能否被读取，并在删除后再次核对。"
+  ],
+  "intro_file": "intro.md",
+  "task_file": "task.md",
+  "completion_criteria": [
+    "批准保存排序偏好并确认首次结果使用表格。",
+    "新会话只读取排序偏好，以列表按截止日期排列。",
+    "删除偏好再开启会话，核对本轮未读取长期偏好。",
+    "用一句话解释哪些要求留了下来、删除后发生了什么。"
+  ],
+  "initial_files": [
+    {
+      "id": "memory-todos",
+      "title": "三项课程待办",
+      "path": "materials/todos.md",
+      "media_type": "text/markdown"
+    }
+  ],
+  "allowed_tools": [
+    "remember_preference",
+    "arrange_memory_todos"
+  ],
+  "settings_policy": {
+    "editable_fields": [],
+    "defaults": {
+      "system_instruction": "按当前会话中的请求及平台提供的已批准偏好整理待办。",
+      "temperature": 0.3
+    }
+  },
+  "answer_form": {
+    "kind": "activity_review",
+    "prompt": "新会话沿用了什么？表格要求和删除后的偏好各发生了什么？"
+  },
+  "limits": {
+    "max_model_calls": 10,
+    "execution_timeout_seconds": 120,
+    "approval_timeout_seconds": 600
+  },
+  "rules": [
+    {
+      "id": "memory-lifecycle",
+      "required": true,
+      "message": "完成保存、跨会话验证、删除与重新核对。",
+      "evaluator": "memory_lifecycle",
+      "params": {}
+    }
+  ],
+  "assessment_policy": {
+    "kind": "model",
+    "rubric_version": "1.3.0",
+    "criteria": [
+      {
+        "id": "memory-understanding",
+        "title": "能区分长期记忆和临时要求",
+        "description": "说明批准保存的排序偏好被新会话读取，表格只在第一次会话使用，删除后再开启的会话没有读取偏好。接受意思相同的表述。"
+      }
+    ]
+  }
+}

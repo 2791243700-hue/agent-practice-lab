@@ -2097,7 +2097,7 @@
             }
           }
         },
-        "description": "第五关终态按本轮记录提供本地核对提示。其他关卡读取已保存的模型建议。GET 不调用模型。"
+        "description": "第五、六关终态按本轮记录提供本地核对提示。其他关卡读取已保存的模型建议。GET 不调用模型。"
       },
       "post": {
         "operationId": "generateRunTips",
@@ -2169,7 +2169,7 @@
             }
           }
         },
-        "description": "第五关返回与 GET 一致的本地核对提示；其他关卡明确同意后生成一次独立模型建议并按运行缓存。结果不改变正式评分。"
+        "description": "第五、六关返回与 GET 一致的本地核对提示；其他关卡明确同意后生成一次独立模型建议并按运行缓存。结果不改变正式评分。"
       }
     },
     "/attempts/{attempt_id}/reflection-draft": {
@@ -2289,7 +2289,7 @@
     "/attempts/{attempt_id}/activity": {
       "get": {
         "operationId": "getActivity",
-        "summary": "读取任务计划预演状态",
+        "summary": "读取本次实训活动",
         "tags": [
           "attempts"
         ],
@@ -2310,7 +2310,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PlanningActivity"
+                  "$ref": "#/components/schemas/AttemptActivity"
                 }
               }
             }
@@ -2331,7 +2331,7 @@
     "/attempts/{attempt_id}/activity/actions": {
       "post": {
         "operationId": "applyActivityAction",
-        "summary": "推进步骤或查看教室变更",
+        "summary": "推进本次实训活动",
         "tags": [
           "attempts"
         ],
@@ -2363,7 +2363,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PlanningActivity"
+                  "$ref": "#/components/schemas/AttemptActivity"
                 }
               }
             }
@@ -2384,7 +2384,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PlanningActionRequest"
+                "$ref": "#/components/schemas/AttemptActivityAction"
               }
             }
           }
@@ -3205,7 +3205,9 @@
                 "read_material",
                 "lookup_course",
                 "save_todos",
-                "propose_plan"
+                "propose_plan",
+                "remember_preference",
+                "arrange_memory_todos"
               ]
             },
             "maxItems": 4
@@ -3741,6 +3743,12 @@
           },
           {
             "$ref": "#/components/schemas/ProposePlanCall"
+          },
+          {
+            "$ref": "#/components/schemas/RememberPreferenceCall"
+          },
+          {
+            "$ref": "#/components/schemas/ArrangeMemoryTodosCall"
           }
         ],
         "discriminator": {
@@ -3750,224 +3758,19 @@
             "read_material": "#/components/schemas/ReadMaterialCall",
             "lookup_course": "#/components/schemas/LookupCourseCall",
             "save_todos": "#/components/schemas/SaveTodosCall",
-            "propose_plan": "#/components/schemas/ProposePlanCall"
+            "propose_plan": "#/components/schemas/ProposePlanCall",
+            "remember_preference": "#/components/schemas/RememberPreferenceCall",
+            "arrange_memory_todos": "#/components/schemas/ArrangeMemoryTodosCall"
           }
         }
       },
       "Approval": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
-          },
-          "run_id": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
-          },
-          "call_id": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
-          },
-          "tool_name": {
-            "type": "string",
-            "const": "save_todos"
-          },
-          "arguments": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "items": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/TodoItem"
-                },
-                "maxItems": 20,
-                "minItems": 1
-              }
-            },
-            "required": [
-              "items"
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "approved",
-              "denied",
-              "expired",
-              "cancelled"
-            ]
-          },
-          "decision": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "approve",
-                  "deny"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "expires_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "decided_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "run_id",
-          "call_id",
-          "tool_name",
-          "arguments",
-          "status",
-          "decision",
-          "created_at",
-          "expires_at",
-          "decided_at"
-        ],
-        "allOf": [
+        "oneOf": [
           {
-            "if": {
-              "properties": {
-                "status": {
-                  "type": "string",
-                  "const": "pending"
-                }
-              },
-              "required": [
-                "status"
-              ]
-            },
-            "then": {
-              "properties": {
-                "decision": {
-                  "type": "null"
-                },
-                "decided_at": {
-                  "type": "null"
-                }
-              }
-            }
+            "$ref": "#/components/schemas/SaveTodosApproval"
           },
           {
-            "if": {
-              "properties": {
-                "status": {
-                  "type": "string",
-                  "const": "approved"
-                }
-              },
-              "required": [
-                "status"
-              ]
-            },
-            "then": {
-              "properties": {
-                "decision": {
-                  "type": "string",
-                  "const": "approve"
-                },
-                "decided_at": {
-                  "type": "string",
-                  "format": "date-time"
-                }
-              }
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "status": {
-                  "type": "string",
-                  "const": "denied"
-                }
-              },
-              "required": [
-                "status"
-              ]
-            },
-            "then": {
-              "properties": {
-                "decision": {
-                  "type": "string",
-                  "const": "deny"
-                },
-                "decided_at": {
-                  "type": "string",
-                  "format": "date-time"
-                }
-              }
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "status": {
-                  "type": "string",
-                  "const": "expired"
-                }
-              },
-              "required": [
-                "status"
-              ]
-            },
-            "then": {
-              "properties": {
-                "decision": {
-                  "type": "null"
-                },
-                "decided_at": {
-                  "type": "string",
-                  "format": "date-time"
-                }
-              }
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "status": {
-                  "type": "string",
-                  "const": "cancelled"
-                }
-              },
-              "required": [
-                "status"
-              ]
-            },
-            "then": {
-              "properties": {
-                "decision": {
-                  "type": "null"
-                },
-                "decided_at": {
-                  "type": "string",
-                  "format": "date-time"
-                }
-              }
-            }
+            "$ref": "#/components/schemas/RememberPreferenceApproval"
           }
         ]
       },
@@ -4073,6 +3876,9 @@
                 "type": "null"
               }
             ]
+          },
+          "memory": {
+            "$ref": "#/components/schemas/MemorySnapshot"
           }
         },
         "required": [
@@ -5399,7 +5205,9 @@
               "read_material",
               "lookup_course",
               "save_todos",
-              "propose_plan"
+              "propose_plan",
+              "remember_preference",
+              "arrange_memory_todos"
             ]
           },
           "status": {
@@ -5454,6 +5262,15 @@
           },
           {
             "$ref": "#/components/schemas/ProposePlanResult"
+          },
+          {
+            "$ref": "#/components/schemas/RememberPreferenceResult"
+          },
+          {
+            "$ref": "#/components/schemas/ArrangeMemoryTodosResult"
+          },
+          {
+            "$ref": "#/components/schemas/DeniedMemoryResult"
           }
         ]
       },
@@ -6087,7 +5904,7 @@
           "usage",
           "context_truncated"
         ],
-        "description": "第五关终态返回本地核对提示，两项模型字段为 null、模型调用次数为 0。其他关卡返回已生成的模型建议。"
+        "description": "第五、六关终态返回本地核对提示，两项模型字段为 null、模型调用次数为 0。其他关卡返回已生成的模型建议。"
       },
       "RunTipsResult": {
         "type": "object",
@@ -7377,7 +7194,7 @@
             "const": "activity"
           },
           "activity": {
-            "$ref": "#/components/schemas/PlanningActivity"
+            "$ref": "#/components/schemas/AttemptActivity"
           }
         },
         "required": [
@@ -7467,6 +7284,928 @@
           "name",
           "status",
           "data"
+        ]
+      },
+      "MemoryPreferenceArguments": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "const": "todo_order"
+          },
+          "value": {
+            "type": "string",
+            "const": "due_date_asc"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ]
+      },
+      "MemoryPreference": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "const": "todo_order"
+          },
+          "value": {
+            "type": "string",
+            "const": "due_date_asc"
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "run_id"
+        ]
+      },
+      "MemorySnapshot": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "preference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryPreference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "session",
+          "preference"
+        ]
+      },
+      "MemoryTodoRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "task_id",
+          "title",
+          "due_date"
+        ]
+      },
+      "MemoryObservation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "preference_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "list",
+              "table"
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/MemoryTodoRow"
+            }
+          }
+        },
+        "required": [
+          "run_id",
+          "preference_run_id",
+          "layout",
+          "rows"
+        ]
+      },
+      "MemoryState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "preference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryPreference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saved_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "initial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recalled": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "forgotten": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "session",
+          "preference",
+          "saved_run_id",
+          "initial",
+          "recalled",
+          "forgotten"
+        ]
+      },
+      "MemoryActivity": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "memory"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "state": {
+            "$ref": "#/components/schemas/MemoryState"
+          },
+          "evidence_refs": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+            }
+          },
+          "can_start_session": {
+            "type": "boolean"
+          },
+          "can_forget": {
+            "type": "boolean"
+          },
+          "ready_to_submit": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "revision",
+          "state",
+          "evidence_refs",
+          "can_start_session",
+          "can_forget",
+          "ready_to_submit"
+        ]
+      },
+      "MemoryActionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "action": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "start_session",
+                  "forget_preference"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
+        },
+        "required": [
+          "expected_revision",
+          "action"
+        ]
+      },
+      "AttemptActivity": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PlanningActivity"
+          },
+          {
+            "$ref": "#/components/schemas/MemoryActivity"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "planning": "#/components/schemas/PlanningActivity",
+            "memory": "#/components/schemas/MemoryActivity"
+          }
+        }
+      },
+      "AttemptActivityAction": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PlanningActionRequest"
+          },
+          {
+            "$ref": "#/components/schemas/MemoryActionRequest"
+          }
+        ]
+      },
+      "RememberPreferenceCall": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "const": "remember_preference"
+          },
+          "arguments": {
+            "$ref": "#/components/schemas/MemoryPreferenceArguments"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "arguments"
+        ]
+      },
+      "ArrangeMemoryTodosCall": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "const": "arrange_memory_todos"
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "task_ids": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+                },
+                "uniqueItems": true
+              },
+              "layout": {
+                "type": "string",
+                "enum": [
+                  "list",
+                  "table"
+                ]
+              }
+            },
+            "required": [
+              "task_ids",
+              "layout"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "arguments"
+        ]
+      },
+      "RememberPreferenceResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "const": "remember_preference"
+          },
+          "status": {
+            "type": "string",
+            "const": "ok"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "preference": {
+                "$ref": "#/components/schemas/MemoryPreference"
+              }
+            },
+            "required": [
+              "preference"
+            ]
+          }
+        },
+        "required": [
+          "call_id",
+          "name",
+          "status",
+          "data"
+        ]
+      },
+      "ArrangeMemoryTodosResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "const": "arrange_memory_todos"
+          },
+          "status": {
+            "type": "string",
+            "const": "ok"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "layout": {
+                "type": "string",
+                "enum": [
+                  "list",
+                  "table"
+                ]
+              },
+              "rows": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "$ref": "#/components/schemas/MemoryTodoRow"
+                }
+              }
+            },
+            "required": [
+              "layout",
+              "rows"
+            ]
+          }
+        },
+        "required": [
+          "call_id",
+          "name",
+          "status",
+          "data"
+        ]
+      },
+      "DeniedMemoryResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "const": "remember_preference"
+          },
+          "status": {
+            "type": "string",
+            "const": "denied"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "call_id",
+          "name",
+          "status",
+          "data"
+        ]
+      },
+      "SaveTodosApproval": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "call_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "tool_name": {
+            "type": "string",
+            "const": "save_todos"
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TodoItem"
+                },
+                "maxItems": 20,
+                "minItems": 1
+              }
+            },
+            "required": [
+              "items"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "denied",
+              "expired",
+              "cancelled"
+            ]
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "approve",
+                  "deny"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "run_id",
+          "call_id",
+          "tool_name",
+          "arguments",
+          "status",
+          "decision",
+          "created_at",
+          "expires_at",
+          "decided_at"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "pending"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decision": {
+                  "type": "null"
+                },
+                "decided_at": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "approved"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decision": {
+                  "type": "string",
+                  "const": "approve"
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "denied"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decision": {
+                  "type": "string",
+                  "const": "deny"
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "expired"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decision": {
+                  "type": "null"
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "cancelled"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decision": {
+                  "type": "null"
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "RememberPreferenceApproval": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "call_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "tool_name": {
+            "type": "string",
+            "const": "remember_preference"
+          },
+          "arguments": {
+            "$ref": "#/components/schemas/MemoryPreferenceArguments"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "denied",
+              "expired",
+              "cancelled"
+            ]
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "approve",
+                  "deny"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "run_id",
+          "call_id",
+          "tool_name",
+          "arguments",
+          "status",
+          "decision",
+          "created_at",
+          "expires_at",
+          "decided_at"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "pending"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decision": {
+                  "type": "null"
+                },
+                "decided_at": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "approved"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decision": {
+                  "type": "string",
+                  "const": "approve"
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "denied"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decision": {
+                  "type": "string",
+                  "const": "deny"
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "expired"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decision": {
+                  "type": "null"
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "cancelled"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decision": {
+                  "type": "null"
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          }
         ]
       }
     }

@@ -247,16 +247,21 @@ class Grader:
 
     def evaluate_rule(self, rule):
         kind, params = rule["evaluator"], rule["params"]
-        if kind == "plan_revised":
-            activity = self.school.planning.get(self.attempt["id"])
+        if kind in ("plan_revised", "memory_lifecycle"):
+            service = self.school.planning if kind == "plan_revised" else self.school.memory
+            activity = service.get(self.attempt["id"])
             if activity["revision"] != self.answers["activity_revision"]:
-                raise AppError("REVISION_CONFLICT", "计划已更新，请重新核对后提交。", 409)
+                raise AppError("REVISION_CONFLICT", "实训活动已更新，请重新核对后提交。", 409)
             state = activity["state"]
             passed = (
-                len(set(activity["evidence_refs"])) == 2
-                and state["room_unavailable"]
-                and state["completed_steps"] == ["find-time", "reserve-room", "notify-group"]
-                and state["notifications"] == ["B204"]
+                (
+                    len(set(activity["evidence_refs"])) == 2
+                    and state["room_unavailable"]
+                    and state["completed_steps"] == ["find-time", "reserve-room", "notify-group"]
+                    and state["notifications"] == ["B204"]
+                )
+                if kind == "plan_revised"
+                else activity["ready_to_submit"]
             )
             evidence = {"id": new_id("evidence"), "kind": "activity", "activity": activity}
             self.activity_evidence = activity

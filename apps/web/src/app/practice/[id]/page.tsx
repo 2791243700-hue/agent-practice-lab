@@ -61,6 +61,8 @@ const practiceExamples: Record<string, string> = {
     "假设助手准备保存一份旅行打包清单，你发现漏了雨伞，可以先拒绝这次保存，请它补充后再检查新的请求。确认后批准，最后打开实际生成的文件，看看雨伞是否真的加进去了。",
   "05-planning":
     "请为小组汇报拟定计划。先查共同空档，再预约教室，预约成功后通知组员。说明每一步需要先完成什么。",
+  "06-memory":
+    "以后整理待办时，请记住按截止日期由早到晚排列。今天要讨论，仅这一次用表格展示。",
 };
 
 async function historyEvents(run: Run): Promise<Event[]> {
@@ -923,6 +925,11 @@ function Practice({ id }: { id: string }) {
             )}
             {!historical && (
               <div className="composer">
+                {lesson.id === "06-memory" && (
+                  <a className="text-button" href="#memory-practice">
+                    查看记忆练习
+                  </a>
+                )}
                 <div className="model-picker">
                   {attempt.mode === "live" ? (
                     <>

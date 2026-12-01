@@ -45,7 +45,11 @@ class ExportService:
             tips = school.tips.for_run(run)
             clean = {
                 **run,
-                "snapshot": {k: run["snapshot"][k] for k in ("settings", "selected_file_ids")},
+                "snapshot": {
+                    k: run["snapshot"][k]
+                    for k in ("settings", "selected_file_ids", "memory")
+                    if k in run["snapshot"]
+                },
                 "tips": {k: tips[k] for k in ("assessment", "gaps", "next_steps", "evidence")}
                 if tips
                 else None,
@@ -78,6 +82,8 @@ class ExportService:
                         **(
                             {"activity": school.planning.get(attempt_id)}
                             if attempt["lesson_id"] == "05-planning"
+                            else {"activity": school.memory.get(attempt_id)}
+                            if attempt["lesson_id"] == "06-memory"
                             else {}
                         ),
                     },

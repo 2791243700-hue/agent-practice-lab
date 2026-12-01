@@ -50,9 +50,7 @@ for (const width of [1440, 390]) {
     await page.getByRole("button", { name: "提交验收", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("演示检查通过");
-    await dialog
-      .getByRole("link", { name: "返回课程列表", exact: true })
-      .click();
-    await expect(page).toHaveURL(/\/$/);
+    await dialog.getByRole("link", { name: "下一关", exact: true }).click();
+    await expect(page).toHaveURL(/\/lessons\/06-memory/);
   });
 }

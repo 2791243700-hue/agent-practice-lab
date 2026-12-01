@@ -736,6 +736,131 @@
           }
         }
       }
+    ],
+    "approve-memory-preference": [
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-memory",
+        "attempt_id": "attempt-memory",
+        "mode": "demo",
+        "created_at": "2026-12-01T08:00:00Z",
+        "seq": 1,
+        "kind": "run.started",
+        "payload": {
+          "status": "running"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-memory",
+        "attempt_id": "attempt-memory",
+        "mode": "demo",
+        "created_at": "2026-12-01T08:00:00Z",
+        "seq": 2,
+        "kind": "tool.requested",
+        "payload": {
+          "call": {
+            "id": "call-memory",
+            "name": "remember_preference",
+            "arguments": {
+              "key": "todo_order",
+              "value": "due_date_asc"
+            }
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-memory",
+        "attempt_id": "attempt-memory",
+        "mode": "demo",
+        "created_at": "2026-12-01T08:00:00Z",
+        "seq": 3,
+        "kind": "approval.requested",
+        "payload": {
+          "approval": {
+            "id": "approval-memory",
+            "run_id": "run-memory",
+            "call_id": "call-memory",
+            "tool_name": "remember_preference",
+            "arguments": {
+              "key": "todo_order",
+              "value": "due_date_asc"
+            },
+            "status": "pending",
+            "decision": null,
+            "created_at": "2026-12-01T08:00:00Z",
+            "expires_at": "2026-12-01T08:10:00Z",
+            "decided_at": null
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-memory",
+        "attempt_id": "attempt-memory",
+        "mode": "demo",
+        "created_at": "2026-12-01T08:00:00Z",
+        "seq": 4,
+        "kind": "approval.decided",
+        "payload": {
+          "approval": {
+            "id": "approval-memory",
+            "run_id": "run-memory",
+            "call_id": "call-memory",
+            "tool_name": "remember_preference",
+            "arguments": {
+              "key": "todo_order",
+              "value": "due_date_asc"
+            },
+            "status": "approved",
+            "decision": "approve",
+            "created_at": "2026-12-01T08:00:00Z",
+            "expires_at": "2026-12-01T08:10:00Z",
+            "decided_at": "2026-12-01T08:00:00Z"
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-memory",
+        "attempt_id": "attempt-memory",
+        "mode": "demo",
+        "created_at": "2026-12-01T08:00:00Z",
+        "seq": 5,
+        "kind": "tool.completed",
+        "payload": {
+          "result": {
+            "call_id": "call-memory",
+            "name": "remember_preference",
+            "status": "ok",
+            "data": {
+              "preference": {
+                "key": "todo_order",
+                "value": "due_date_asc",
+                "run_id": "run-memory"
+              }
+            }
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-memory",
+        "attempt_id": "attempt-memory",
+        "mode": "demo",
+        "created_at": "2026-12-01T08:00:00Z",
+        "seq": 6,
+        "kind": "run.completed",
+        "payload": {
+          "status": "completed",
+          "usage": {
+            "model_calls": 0,
+            "input_tokens": null,
+            "output_tokens": null
+          }
+        }
+      }
     ]
   }
 }

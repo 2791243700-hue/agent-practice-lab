@@ -50,8 +50,26 @@ class TipsService:
 
     def lesson_hint(self, run):
         attempt = self.school.attempt(run["attempt_id"])
-        if attempt["lesson_id"] != "05-planning" or run["status"] not in TERMINAL:
+        lesson_id = attempt["lesson_id"]
+        if lesson_id not in ("05-planning", "06-memory") or run["status"] not in TERMINAL:
             return None
+        if lesson_id == "06-memory":
+            snapshot = run["snapshot"].get("memory")
+            if not snapshot or run["status"] != "completed":
+                summary, steps = "本轮还没有可核对的结果。", ["按记忆练习区的提示整理待办，再核对工具结果。"]
+            else:
+                summary, steps = {
+                    1: ("先区分长期偏好和本次要求。", ["看授权记录。Agent 请求保存的是哪一项？"]),
+                    2: (
+                        "可以核对新会话的结果。",
+                        ["对照记忆练习区的偏好来源、顺序和排版，再决定是否删除偏好。"],
+                    ),
+                    3: (
+                        "可以比较删除前后的会话。",
+                        ["查看第三次会话的偏好来源，再用自己的话说明发生了什么。"],
+                    ),
+                }[snapshot["session"]]
+            return self.local_hint(run, summary, steps)
         plan = next(
             (
                 event["payload"]["result"]["data"]["steps"]
@@ -74,6 +92,10 @@ class TipsService:
         else:
             summary = "本轮已有初版计划，可以到「计划预演」核对。"
             steps = ["开始预演前想一想：下一步要等哪个结果？预演后再检查你的判断。"]
+        return self.local_hint(run, summary, steps)
+
+    @staticmethod
+    def local_hint(run, summary, steps):
         return {
             "run_id": run["id"],
             "attempt_id": run["attempt_id"],
