@@ -2096,7 +2096,8 @@
               }
             }
           }
-        }
+        },
+        "description": "第五关终态按本轮记录提供本地核对提示。其他关卡读取已保存的模型建议。GET 不调用模型。"
       },
       "post": {
         "operationId": "generateRunTips",
@@ -2168,7 +2169,7 @@
             }
           }
         },
-        "description": "明确同意后生成一次独立模型建议，按运行缓存；GET 读取缓存不计费。可参考匹配的已保存复盘，编辑草稿不会自动更新缓存。结果不改变正式评分；成功直接返回 RunTips。"
+        "description": "第五关返回与 GET 一致的本地核对提示；其他关卡明确同意后生成一次独立模型建议并按运行缓存。结果不改变正式评分。"
       }
     },
     "/attempts/{attempt_id}/reflection-draft": {
@@ -2283,6 +2284,111 @@
           }
         },
         "description": "完整替换进行中实训的草稿，只递增草稿 revision。第一关复盘沿用原快照，第二至四关按 facts、course、artifact 保存。未接到响应时先 GET；草稿保存不提交验收，不调用模型。"
+      }
+    },
+    "/attempts/{attempt_id}/activity": {
+      "get": {
+        "operationId": "getActivity",
+        "summary": "读取任务计划预演状态",
+        "tags": [
+          "attempts"
+        ],
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningActivity"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误格式；HTTP 状态映射见 README",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/attempts/{attempt_id}/activity/actions": {
+      "post": {
+        "operationId": "applyActivityAction",
+        "summary": "推进步骤或查看教室变更",
+        "tags": [
+          "attempts"
+        ],
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningActivity"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误格式；HTTP 状态映射见 README",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanningActionRequest"
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -2949,6 +3055,9 @@
           },
           {
             "$ref": "#/components/schemas/BriefReflectionForm"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityReviewForm"
           }
         ],
         "discriminator": {
@@ -2959,7 +3068,8 @@
             "course": "#/components/schemas/CourseForm",
             "artifact": "#/components/schemas/ArtifactForm",
             "reflection": "#/components/schemas/ReflectionForm",
-            "brief_reflection": "#/components/schemas/BriefReflectionForm"
+            "brief_reflection": "#/components/schemas/BriefReflectionForm",
+            "activity_review": "#/components/schemas/ActivityReviewForm"
           }
         }
       },
@@ -2989,7 +3099,7 @@
           "order": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 4
+            "maximum": 11
           },
           "completed": {
             "type": "boolean"
@@ -3046,7 +3156,7 @@
           "order": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 4
+            "maximum": 11
           },
           "completed": {
             "type": "boolean"
@@ -3094,7 +3204,8 @@
                 "list_materials",
                 "read_material",
                 "lookup_course",
-                "save_todos"
+                "save_todos",
+                "propose_plan"
               ]
             },
             "maxItems": 4
@@ -3627,6 +3738,9 @@
           },
           {
             "$ref": "#/components/schemas/SaveTodosCall"
+          },
+          {
+            "$ref": "#/components/schemas/ProposePlanCall"
           }
         ],
         "discriminator": {
@@ -3635,7 +3749,8 @@
             "list_materials": "#/components/schemas/ListMaterialsCall",
             "read_material": "#/components/schemas/ReadMaterialCall",
             "lookup_course": "#/components/schemas/LookupCourseCall",
-            "save_todos": "#/components/schemas/SaveTodosCall"
+            "save_todos": "#/components/schemas/SaveTodosCall",
+            "propose_plan": "#/components/schemas/ProposePlanCall"
           }
         }
       },
@@ -4253,6 +4368,9 @@
           },
           {
             "$ref": "#/components/schemas/BriefReflectionAnswers"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityReviewAnswers"
           }
         ],
         "description": "Server selects exactly the lesson-specific shape. No expected answer values are returned by lesson APIs."
@@ -4459,6 +4577,9 @@
           },
           {
             "$ref": "#/components/schemas/InspectionEvidence"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityEvidence"
           }
         ],
         "discriminator": {
@@ -4467,7 +4588,8 @@
             "event": "#/components/schemas/EventEvidence",
             "file": "#/components/schemas/FileEvidence",
             "answer": "#/components/schemas/AnswerEvidence",
-            "inspection": "#/components/schemas/InspectionEvidence"
+            "inspection": "#/components/schemas/InspectionEvidence",
+            "activity": "#/components/schemas/ActivityEvidence"
           }
         }
       },
@@ -5276,7 +5398,8 @@
               "list_materials",
               "read_material",
               "lookup_course",
-              "save_todos"
+              "save_todos",
+              "propose_plan"
             ]
           },
           "status": {
@@ -5328,6 +5451,9 @@
           },
           {
             "$ref": "#/components/schemas/FailedToolResult"
+          },
+          {
+            "$ref": "#/components/schemas/ProposePlanResult"
           }
         ]
       },
@@ -5882,13 +6008,27 @@
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
           },
           "profile_id": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "model": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "created_at": {
             "type": "string",
@@ -5946,7 +6086,8 @@
           "evidence",
           "usage",
           "context_truncated"
-        ]
+        ],
+        "description": "第五关终态返回本地核对提示，两项模型字段为 null、模型调用次数为 0。其他关卡返回已生成的模型建议。"
       },
       "RunTipsResult": {
         "type": "object",
@@ -6959,7 +7100,373 @@
           },
           {
             "$ref": "#/components/schemas/ArtifactDraftData"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityReviewDraftData"
           }
+        ]
+      },
+      "PlanningStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "find-time",
+              "reserve-room",
+              "notify-group"
+            ]
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "find-time",
+                "reserve-room",
+                "notify-group"
+              ]
+            },
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "shared-slot",
+              "A301",
+              "B204"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "depends_on",
+          "target"
+        ]
+      },
+      "PlanningVersion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanningStep"
+            },
+            "maxItems": 3,
+            "minItems": 3
+          }
+        },
+        "required": [
+          "run_id",
+          "steps"
+        ]
+      },
+      "PlanningState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "original": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanningVersion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revised": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanningVersion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "room_unavailable": {
+            "type": "boolean"
+          },
+          "completed_steps": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "find-time",
+                "reserve-room",
+                "notify-group"
+              ]
+            },
+            "maxItems": 3
+          },
+          "notifications": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "B204"
+              ]
+            },
+            "maxItems": 1
+          },
+          "shared_slot": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "周三 15:00–16:00"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "original",
+          "revised",
+          "room_unavailable",
+          "completed_steps",
+          "notifications",
+          "shared_slot"
+        ]
+      },
+      "PlanningActivity": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "planning"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "state": {
+            "$ref": "#/components/schemas/PlanningState"
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+            },
+            "maxItems": 2
+          }
+        },
+        "required": [
+          "kind",
+          "revision",
+          "state",
+          "evidence_refs"
+        ]
+      },
+      "PlanningActionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "action": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "advance_plan",
+                  "reveal_room_change"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
+        },
+        "required": [
+          "expected_revision",
+          "action"
+        ]
+      },
+      "ActivityReviewForm": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "activity_review"
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "kind",
+          "prompt"
+        ]
+      },
+      "ActivityReviewAnswers": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "activity_review"
+          },
+          "activity_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1200,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "kind",
+          "activity_revision",
+          "explanation"
+        ]
+      },
+      "ActivityReviewDraftData": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "activity_review"
+          },
+          "learning_reflection": {
+            "type": "string",
+            "maxLength": 1200
+          }
+        },
+        "required": [
+          "kind",
+          "learning_reflection"
+        ]
+      },
+      "ActivityEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "kind": {
+            "type": "string",
+            "const": "activity"
+          },
+          "activity": {
+            "$ref": "#/components/schemas/PlanningActivity"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "activity"
+        ]
+      },
+      "ProposePlanCall": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "const": "propose_plan"
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "steps": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PlanningStep"
+                },
+                "maxItems": 3,
+                "minItems": 3
+              }
+            },
+            "required": [
+              "steps"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "arguments"
+        ]
+      },
+      "ProposePlanResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "const": "propose_plan"
+          },
+          "status": {
+            "type": "string",
+            "const": "ok"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "activity_revision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PlanningStep"
+                },
+                "maxItems": 3,
+                "minItems": 3
+              }
+            },
+            "required": [
+              "activity_revision",
+              "steps"
+            ]
+          }
+        },
+        "required": [
+          "call_id",
+          "name",
+          "status",
+          "data"
         ]
       }
     }

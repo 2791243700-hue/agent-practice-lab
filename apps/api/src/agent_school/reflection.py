@@ -28,7 +28,10 @@ class ReflectionService:
             if form["kind"] in ("reflection", "brief_reflection"):
                 self.school.contracts.validate("ReflectionDraftData", data)
                 self.validate_references(attempt, lesson, data)
-            elif form["kind"] in ("facts", "course", "artifact") and data.get("kind") == form["kind"]:
+            elif (
+                form["kind"] in ("facts", "course", "artifact", "activity_review")
+                and data.get("kind") == form["kind"]
+            ):
                 if form["kind"] == "facts":
                     tasks = {task["task_id"] for task in form["tasks"]}
                     sources = {source["source_id"] for source in form["sources"]}

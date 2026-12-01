@@ -103,7 +103,9 @@ export function RunTips({
             {busy === "generate"
               ? "正在生成，稍后即可查看"
               : tips
-                ? "建议已保存，可随时展开回看"
+                ? tips.model === null
+                  ? "可随时展开回看"
+                  : "建议已保存，可随时展开回看"
                 : "不知道下一步怎么改？看看本轮建议"}
           </span>
         </span>
@@ -114,10 +116,16 @@ export function RunTips({
       </button>
       {open && (
         <div id={`tips-${runId}`} className="run-tips-content">
-          <p className="small muted">模型建议，不代表正式通关</p>
-          <p className="small muted">
-            建议基于生成时已保存的内容；修改复盘后，已有建议不会自动更新。
-          </p>
+          {tips?.model === null ? (
+            <p className="small muted">本关核对提示 · 不调用模型</p>
+          ) : (
+            <>
+              <p className="small muted">模型建议，不代表正式通关</p>
+              <p className="small muted">
+                建议基于生成时已保存的内容；修改复盘后，已有建议不会自动更新。
+              </p>
+            </>
+          )}
           {busy && (
             <p className="reply-pending" role="status">
               <span className="spinner" aria-hidden="true" />
@@ -130,17 +138,19 @@ export function RunTips({
           />
           {tips && (
             <>
-              <p className="run-tips-meta small muted">
-                {tips.model} ·{" "}
-                <time dateTime={tips.created_at}>
-                  {dateTime(tips.created_at)}
-                </time>
-                {" · "}模型调用 {tips.usage.model_calls} 次
-                {tips.usage.input_tokens !== null &&
-                tips.usage.output_tokens !== null
-                  ? ` · Token ${tips.usage.input_tokens + tips.usage.output_tokens}`
-                  : " · Token 用量未知"}
-              </p>
+              {tips.model !== null && (
+                <p className="run-tips-meta small muted">
+                  {tips.model} ·{" "}
+                  <time dateTime={tips.created_at}>
+                    {dateTime(tips.created_at)}
+                  </time>
+                  {" · "}模型调用 {tips.usage.model_calls} 次
+                  {tips.usage.input_tokens !== null &&
+                  tips.usage.output_tokens !== null
+                    ? ` · Token ${tips.usage.input_tokens + tips.usage.output_tokens}`
+                    : " · Token 用量未知"}
+                </p>
+              )}
               {tips.context_truncated && (
                 <p className="notice warning">
                   本轮内容较长，生成时只使用了部分上下文；建议可能遗漏信息。
@@ -152,22 +162,24 @@ export function RunTips({
                   ["与本关目标的差异", tips.gaps],
                   ["下一步建议", tips.next_steps],
                 ] as const
-              ).map(([title, items]) => (
-                <div className="run-tips-group" key={title}>
-                  <h4>{title}</h4>
-                  {items.length ? (
-                    <ul>
-                      {items.map((item, index) => (
-                        <li key={index}>
-                          <Markdown text={item} />
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="small muted">暂无补充。</p>
-                  )}
-                </div>
-              ))}
+              ).map(([title, items]) =>
+                tips.model === null && !items.length ? null : (
+                  <div className="run-tips-group" key={title}>
+                    <h4>{title}</h4>
+                    {items.length ? (
+                      <ul>
+                        {items.map((item, index) => (
+                          <li key={index}>
+                            <Markdown text={item} />
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="small muted">暂无补充。</p>
+                    )}
+                  </div>
+                ),
+              )}
             </>
           )}
           {loaded && !tips && !busy && (

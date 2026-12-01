@@ -20,7 +20,7 @@
     "order": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 4
+      "maximum": 11
     },
     "title": {
       "type": "string",
@@ -105,7 +105,8 @@
           "list_materials",
           "read_material",
           "lookup_course",
-          "save_todos"
+          "save_todos",
+          "propose_plan"
         ]
       },
       "maxItems": 4,
@@ -559,6 +560,41 @@
               "evaluator",
               "params"
             ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "evaluator": {
+                "type": "string",
+                "const": "plan_revised"
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            },
+            "required": [
+              "id",
+              "required",
+              "message",
+              "evaluator",
+              "params"
+            ]
           }
         ]
       }
@@ -605,6 +641,9 @@
         },
         {
           "$ref": "#/$defs/BriefReflectionForm"
+        },
+        {
+          "$ref": "#/$defs/ActivityReviewForm"
         }
       ],
       "discriminator": {
@@ -615,7 +654,8 @@
           "course": "#/$defs/CourseForm",
           "artifact": "#/$defs/ArtifactForm",
           "reflection": "#/$defs/ReflectionForm",
-          "brief_reflection": "#/$defs/BriefReflectionForm"
+          "brief_reflection": "#/$defs/BriefReflectionForm",
+          "activity_review": "#/$defs/ActivityReviewForm"
         }
       }
     },
@@ -1044,6 +1084,25 @@
         "prompt",
         "challenge",
         "self_check"
+      ]
+    },
+    "ActivityReviewForm": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "activity_review"
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "kind",
+        "prompt"
       ]
     }
   }

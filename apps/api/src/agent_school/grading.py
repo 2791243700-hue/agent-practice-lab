@@ -83,6 +83,7 @@ class Grader:
             "artifact": "Empty",
             "reflection": "ReflectionAnswers",
             "brief_reflection": "BriefReflectionAnswers",
+            "activity_review": "ActivityReviewAnswers",
         }[kind]
         try:
             self.school.contracts.validate(schema, self.answers)
@@ -246,6 +247,21 @@ class Grader:
 
     def evaluate_rule(self, rule):
         kind, params = rule["evaluator"], rule["params"]
+        if kind == "plan_revised":
+            activity = self.school.planning.get(self.attempt["id"])
+            if activity["revision"] != self.answers["activity_revision"]:
+                raise AppError("REVISION_CONFLICT", "计划已更新，请重新核对后提交。", 409)
+            state = activity["state"]
+            passed = (
+                len(set(activity["evidence_refs"])) == 2
+                and state["room_unavailable"]
+                and state["completed_steps"] == ["find-time", "reserve-room", "notify-group"]
+                and state["notifications"] == ["B204"]
+            )
+            evidence = {"id": new_id("evidence"), "kind": "activity", "activity": activity}
+            self.activity_evidence = activity
+            self.evidence.append(evidence)
+            return passed, [evidence["id"]]
         if kind.startswith("reflection_"):
             return self.evaluate_reflection(rule)
         refs = []

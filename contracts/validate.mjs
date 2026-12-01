@@ -72,6 +72,17 @@ for (const [route,methods] of Object.entries(api.paths)) {
 }
 
 const http = read('examples/http.json').examples;
+const sampleLesson = read('examples/lesson-manifest.json');
+const detail = http.find(item => item.schema === 'LessonDetail').value;
+const summary = Object.fromEntries(Object.keys(schemas.LessonSummary.properties).map(key => [key, detail[key]]));
+for (const order of [5, 11]) {
+  valid(lessonValidator, {...sampleLesson, order}, `course manifest order ${order}`);
+  for (const [name,example] of [['LessonSummary',summary], ['LessonDetail',detail]]) {
+    valid(validators.get(name), {...example, order}, `${name} order ${order}`);
+    invalid(name, {...example, order: 12}, `${name} order 12`);
+  }
+}
+assert(!lessonValidator({...sampleLesson, order:12}), 'Course manifest accepted order 12');
 for (const example of http) {
   assert(validators.has(example.schema),`Unknown example schema: ${example.schema}`);
   valid(validators.get(example.schema),example.value,example.name);

@@ -46,6 +46,9 @@ class School:
         self.events = EventStore(self)
         self.approvals = ApprovalBroker(self)
         self.gateway = ToolGateway(self)
+        from agent_school.activities.planning import PlanningActivity
+
+        self.planning = PlanningActivity(self)
         self.runs = RunService(self)
         from agent_school.exports import ExportService
         from agent_school.submissions import SubmissionService
@@ -238,6 +241,10 @@ class School:
             return self.create_attempt(body)
         if operation == "getAttempt":
             return self.attempt(path["attempt_id"])
+        if operation == "getActivity":
+            return self.planning.get(path["attempt_id"])
+        if operation == "applyActivityAction":
+            return self.planning.action(path["attempt_id"], body)
         if operation == "listAttempts":
             return self.list_attempts(params)
         if operation == "updateAttempt":

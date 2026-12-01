@@ -3,6 +3,49 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fillReflection } from "./reflection-helpers";
 const screenshots = path.resolve(process.cwd(), "../../docs/screenshots");
+
+test("home progress uses the number of published lessons", async ({ page }) => {
+  await page.route("**/api/v1/lessons", async (route) => {
+    const response = await route.fetch();
+    const { items } = await response.json();
+    await route.fulfill({
+      json: {
+        items: [
+          ...items
+            .slice(0, 4)
+            .map((item: object) => ({ ...item, completed: false })),
+          {
+            ...items[0],
+            id: "05-planning",
+            order: 5,
+            title: "让 Agent 拆解复杂任务",
+            completed: true,
+          },
+        ],
+      },
+    });
+  });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "让 Agent 拆解复杂任务" }),
+  ).toBeVisible();
+  await expect(page.locator(".progress-summary")).toHaveText(
+    "1 / 5 关正式完成",
+  );
+  await expect(page.locator(".progress-track i")).toHaveAttribute(
+    "style",
+    "width: 20%;",
+  );
+  await page.unroute("**/api/v1/lessons");
+  await page.route("**/api/v1/lessons", async (route) => {
+    const { items } = await (await route.fetch()).json();
+    await route.fulfill({ json: { items: items.slice(0, 4) } });
+  });
+  await page.reload();
+  await expect(page.locator(".progress-summary")).toContainText(
+    "/ 4 关正式完成",
+  );
+});
 async function screenshot(page: Page, name: string) {
   await mkdir(screenshots, { recursive: true });
   await page.screenshot({
@@ -53,14 +96,20 @@ async function testProfile(page: Page) {
   return await credential.json();
 }
 
-test("无 Key 阅读四关、首页与移动布局", async ({ page }) => {
+test("无 Key 阅读已发布课程、首页与移动布局", async ({ page }) => {
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "第一次使用 Agent，从这里开始。" }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "阅读导读" })).toHaveCount(4);
+  await expect(page.getByRole("link", { name: "阅读导读" })).toHaveCount(5);
   await screenshot(page, "01-courses");
-  for (const id of ["01-task", "02-context", "03-tools", "04-permission"]) {
+  for (const id of [
+    "01-task",
+    "02-context",
+    "03-tools",
+    "04-permission",
+    "05-planning",
+  ]) {
     await page.goto(`/lessons/${id}`);
     await expect(page.getByText("本关学什么", { exact: true })).toBeVisible();
     await expect(
@@ -70,7 +119,7 @@ test("无 Key 阅读四关、首页与移动布局", async ({ page }) => {
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "阅读导读" })).toHaveCount(4);
+  await expect(page.getByRole("link", { name: "阅读导读" })).toHaveCount(5);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

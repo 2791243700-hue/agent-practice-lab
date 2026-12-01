@@ -2,13 +2,36 @@ import copy
 import json
 
 import pytest
+from jsonschema import ValidationError
 
 from conftest import create_attempt
 
 
+def test_course_catalog_supports_expansion_and_keeps_only_latest_version(client):
+    catalog = client.app.state.school.catalog
+    fifth = copy.deepcopy(catalog.get("05-planning", "1.0.0"))
+    catalog.publish(fifth)
+    later = copy.deepcopy(fifth)
+    later["manifest"]["version"] = "1.1.0"
+    catalog.publish(later)
+    response = client.get("/api/v1/lessons")
+    assert response.status_code == 200
+    items = response.json()["items"]
+    assert [item["order"] for item in items] == list(range(1, 6))
+    assert items[-1]["version"] == "1.1.0"
+    assert items[-1]["completed"] is False
+    detail = client.get("/api/v1/lessons/05-planning?version=1.0.0")
+    assert detail.status_code == 200
+    assert detail.json()["version"] == "1.0.0"
+
+    later["manifest"].update(id="12-invalid", order=12)
+    with pytest.raises(ValidationError):
+        catalog.publish(later)
+
+
 def test_intro_available_without_key_and_answers_are_private(client):
     lessons = client.get("/api/v1/lessons").json()["items"]
-    assert len(lessons) == 4
+    assert [lesson["order"] for lesson in lessons] == list(range(1, 6))
     for lesson in lessons:
         response = client.get("/api/v1/lessons/" + lesson["id"])
         assert response.status_code == 200

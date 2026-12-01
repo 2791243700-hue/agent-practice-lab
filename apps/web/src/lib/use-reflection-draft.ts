@@ -35,6 +35,7 @@ const emptyPracticeDrafts: Record<PracticeDraft["kind"], PracticeDraft> = {
     learning_reflection: "",
   },
   artifact: { kind: "artifact", learning_reflection: "" },
+  activity_review: { kind: "activity_review", learning_reflection: "" },
 };
 
 // Preserve unsaved SPA edits per attempt. Only an explicit reload discards them.
@@ -53,7 +54,11 @@ export function usePracticeDraft(
   form: Schema["AnswerForm"]["kind"],
   onRefresh?: () => Promise<void>,
 ) {
-  const enabled = form === "facts" || form === "course" || form === "artifact";
+  const enabled =
+    form === "facts" ||
+    form === "course" ||
+    form === "artifact" ||
+    form === "activity_review";
   const initial = enabled
     ? emptyPracticeDrafts[form]
     : emptyPracticeDrafts.artifact;

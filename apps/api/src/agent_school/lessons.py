@@ -82,12 +82,17 @@ class LessonCatalog:
             "denied_without_write": "artifact",
             "approved_todos_artifact": "artifact",
             "reflection_pair": "reflection",
+            "plan_revised": "activity_review",
             "reflection_change": "reflection",
             "reflection_quotes": "reflection",
             "reflection_challenge": "reflection",
         }
         for rule in manifest["rules"]:
             evaluator, params = rule["evaluator"], rule["params"]
+            if evaluator == "plan_revised" and (
+                manifest["id"] != "05-planning" or "propose_plan" not in manifest["allowed_tools"]
+            ):
+                raise ValueError("Planning evidence requires the planning course and tool")
             if (
                 evaluator in forms
                 and form["kind"] != forms[evaluator]

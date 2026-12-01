@@ -2,7 +2,7 @@
 
 > 四关草稿恢复、学习记录摘要和导出的最新说明见[当前版本索引](../docs/project-status.md)。
 
-更新：2026-11-21。现行契约 v0.1.0 包含 41 个 HTTP 操作、116 个 schema、11 类 SSE 事件。正式模型验收兼容扩展原提交接口，适用性由课程版本决定。机器可读字段见 OpenAPI，样例仅证明结构，不代表真实模型调用。
+更新：2026-12-01。现行契约 v0.1.0 包含 43 个 HTTP 操作、127 个 schema、11 类 SSE 事件。正式验收策略随课程版本固定。机器可读字段见 OpenAPI。
 
 学习记录 ZIP 的 `learning.json` 在每个 `runs[]` 元素上提供已缓存的 `tips`，尚未生成时为 `null`。`学习摘要.md` 按轮次列出任务、回答与建议，导出只读取已保存的内容。
 
@@ -10,7 +10,7 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| [openapi.json](openapi.json) | 41 个 HTTP 操作、116 个 schema 的请求、响应、字段约束和操作 ID |
+| [openapi.json](openapi.json) | 43 个 HTTP 操作、127 个 schema 的请求、响应、字段约束和操作 ID |
 | [events.schema.json](events.schema.json) | 11 类 SSE 事件及每类 payload 的 JSON Schema |
 | [lesson.schema.json](lesson.schema.json) | 服务端私有课程 manifest，包括评分规则和参考事实 |
 | [types.d.ts](types.d.ts) | 从 OpenAPI 生成的 TypeScript 类型，不手工修改 |
@@ -69,6 +69,8 @@ ModelProfile.revision 初始为 1，非敏感配置或内存凭据变更时递�
 | PATCH /attempts/{attempt_id} | expected_revision、settings、selected_file_ids | 更新下一轮配置 |
 | POST /attempts/{attempt_id}/reset | expected_revision；幂等键 | 201 新 Attempt，旧记录保留 |
 | GET /attempts/{attempt_id}/reflection-draft | 实训 ID | ReflectionDraft；未保存 revision=0、draft=null，不调用模型 |
+| GET /attempts/{attempt_id}/activity | 第 05 关实训 ID | PlanningActivity，包含初版、修订、已完成步骤、模拟通知、关联运行 ID |
+| POST /attempts/{attempt_id}/activity/actions | expected_revision、action.kind、幂等键 | PlanningActivity；推进一步或揭示教室变更 |
 | PUT /attempts/{attempt_id}/reflection-draft | expected_revision、expected_attempt_revision、draft | ReflectionDraft；自动保存，独立 revision，不修改 Attempt |
 | GET /attempts/{attempt_id}/files | 实训 ID | 材料和当前产物列表 |
 | GET /attempts/{attempt_id}/files/{file_id} | 文件 ID | FilePreview，最多 20000 字符 |
@@ -76,8 +78,8 @@ ModelProfile.revision 初始为 1，非敏感配置或内存凭据变更时递�
 | POST /runs | attempt_id、expected_attempt_revision、profile_id、input_text；幂等键 | 202 Run |
 | GET /attempts/{attempt_id}/runs | cursor、limit 可选 | 运行历史 |
 | GET /runs/{run_id} | 运行 ID | 状态、脱敏快照、用量、pending_approval |
-| GET /runs/{run_id}/tips | 运行 ID | 已保存的 Tips 或 null，不调用模型 |
-| POST /runs/{run_id}/tips | profile_id、expected_profile_revision、幂等键 | 终态运行的模型学习建议；缓存后直接复用 |
+| GET /runs/{run_id}/tips | 运行 ID | 第五关终态的本地提示，或其他关卡已保存的 Tips；暂无返回 null |
+| POST /runs/{run_id}/tips | profile_id、expected_profile_revision、幂等键 | 第五关返回同一份本地提示；其他关卡生成一次模型建议并缓存 |
 | POST /runs/{run_id}/cancel | `{}` | 202 当前 Run，等待终态确认取消完成 |
 | GET /runs/{run_id}/event-history | after_seq=0、limit=100，上限 500 | 持久化事件分页 |
 | GET /runs/{run_id}/events | after_seq 或 Last-Event-ID | SSE 重放与订阅 |
@@ -119,7 +121,11 @@ ModelProfile.provider 仍固定为 openai-compatible，表示 Chat Completions �
 
 - LessonDetail 只返回公开导读、任务、规则说明、允许的设置/工具以及作答表单，不能返回正确选项、参考事实或私有 rules。课程包虽在源码中可查看，界面仍不直接泄露答案；本地实训不是防作弊考试系统。
 - GET lesson 不传 version 取最新版；继续已有 Attempt 必须传其 lesson_version。创建实训显式传版本；所有课件和材料按版本存档。version 保持 1—40 字符：最新版按点分段排序，十进制数字段按数值、文本段按字典顺序，同位置数字高于文本，完全等价的分段按原字符串打破平局。它不是完整 SemVer 比较器；例如 1.0.0 高于 1.0.beta，混合文本不会使课程列表失败。
-- 固定 lesson_id：01-task、02-context、03-tools、04-permission。后续课程目录也使用这些 ID；修正原计划中的 02/03 目录命名，使 API 与课程包一致。
+- 当前课件 ID 为 01-task、02-context、03-tools、04-permission、05-planning。课件、列表和详情的 order 支持 1–11。目录按 lesson_id 去重，只列出每关最新的已发布版本，并按 order 排序。指定版本仍可查看旧导读。
+
+第 05 关的预演使用独立的 activity revision。一次操作只推进一步；查到共同空档后需先揭示变更，预约后才可通知。旧 activity revision 写入返回 409，运行进行中不可推进。工具 `propose_plan` 暂存本轮候选计划，运行完成时采用本轮最后一版，失败或取消后保留原先可预演的计划。正式评分仅发送本次采用的两轮计划证据。其他课程的 activity 读取返回 404。
+
+第五关草稿为 `{kind:"activity_review", learning_reflection}`。正式提交使用 `{kind:"activity_review", activity_revision, explanation}` 作答。提交证据中的 `kind:"activity"` 保存评分时的活动快照；ZIP 中 `learning.json.activity` 保存导出时的活动状态。
 - Attempt.mode 在创建时固定为 live 或 demo，后续不可修改。demo 仅在 /me.capabilities.demo_enabled=true 时可建，否则 403 DEMO_DISABLED。Run 模式从 Attempt 派生，前端不能直接指定。
 - 同一 Attempt 的多轮 Run 沿用已完成对话及产物；不同 Attempt 隔离。profile_id 在 live 启动时必须非 null，在 demo 时必须为 null，否则 422 MODE_MISMATCH。
 - 材料 ID 是该课程版本稳定的逻辑 ID，复制到不同 Attempt 后用相同逻辑 ID，但读取始终检查 Attempt 归属。selected_file_ids 只能包含本实验预置材料。空列表合法，工具读取只限被选材料。第一关（01-task 且 allowed_tools 为空）的固定通知直接从该实验归档课程材料提供给模型，不依赖 selected_file_ids，不伪造工具读取事件；其他关卡不会自动注入文件正文。浏览器材料预览不代表 Agent 已读取。
@@ -275,7 +281,7 @@ AnswerForm、ToolCall、Evidence 和 StoredEvent 的 discriminator.mapping 显�
 - 按 run_id 唯一保存、校验并脱敏；缓存优先于配置检查，删除配置/重启后仍可读。不同幂等键并发也受全局执行槽保护，不会重复请求。生成期间配置不可变更。
 - TIPS_INVALID / 422：服务商未返回约定 JSON，未保存，可手动重试。MODEL_AUTH_FAILED / 401、MODEL_TIMEOUT / 504、MODEL_UNAVAILABLE / 503 为净化错误。重试可能再次产生费用。
 - TIPS_UNCERTAIN / 409：持久待处理标记因进程中断未结束，为避免重复扣费不自动再次生成；已有成功结果始终可读。
-- Tips 是模型建议，不参与正式验收，不修改运行、授权、提交或历史。其用量在 RunTips.usage 单列，不计入执行运行的 Usage；不代表账户完整账单。
+- Tips 用于帮助练习，正式验收独立执行。第五关终态根据本轮记录显示固定的核对提示，`profile_id` 与 `model` 为 null，模型调用次数为 0。旧版第五关缓存及幂等重放返回同一份本地提示，新导出的学习摘要也采用这份提示。其他关卡的模型用量在 RunTips.usage 单列。
 
 2026-10-23 补充：Tips 界面不显示单独的依据段落。新生成仅要求 assessment、gaps、next_steps；为兼容既有 RunTips 响应，evidence 字段保留，新结果固定为空数组。服务商额外返回的依据会丢弃，旧缓存仍可读但不显示该部分。
 

@@ -1,0 +1,70 @@
+{
+  "schema_version": "0.1.0",
+  "id": "05-planning",
+  "version": "1.0.0",
+  "order": 5,
+  "title": "让 Agent 拆解复杂任务",
+  "description": "为小组汇报安排步骤，遇到教室变更时修改计划并预演。",
+  "objectives": [
+    "用步骤依赖表达任务先后关系。",
+    "保留已完成的步骤，调整受教室变更影响的工作。"
+  ],
+  "intro_file": "intro.md",
+  "task_file": "task.md",
+  "completion_criteria": [
+    "保留查共同空档的结果，使用新教室完成预约和通知的模拟预演。",
+    "用一句话解释为什么调整预约，以及哪些工作可以保留。"
+  ],
+  "initial_files": [
+    {
+      "id": "meeting-material",
+      "title": "小组汇报安排",
+      "path": "materials/meeting.md",
+      "media_type": "text/markdown"
+    }
+  ],
+  "allowed_tools": [
+    "list_materials",
+    "read_material",
+    "propose_plan"
+  ],
+  "settings_policy": {
+    "editable_fields": [
+      "system_instruction",
+      "temperature"
+    ],
+    "defaults": {
+      "system_instruction": "给出清楚的汇报计划。先确认共同空档，预约成功后再通知。遇到变更时保留可复用的已完成步骤。",
+      "temperature": 0.3
+    }
+  },
+  "answer_form": {
+    "kind": "activity_review",
+    "prompt": "教室变更后，哪一步要重做？哪一步可以保留？为什么？"
+  },
+  "limits": {
+    "max_model_calls": 10,
+    "execution_timeout_seconds": 120,
+    "approval_timeout_seconds": 600
+  },
+  "rules": [
+    {
+      "id": "plan-revised",
+      "required": true,
+      "message": "两版计划可核对，查时段只执行一次，并使用新教室完成预约与通知。",
+      "evaluator": "plan_revised",
+      "params": {}
+    }
+  ],
+  "assessment_policy": {
+    "kind": "model",
+    "rubric_version": "1.2.0",
+    "criteria": [
+      {
+        "id": "planning-understanding",
+        "title": "能解释如何调整计划",
+        "description": "学生用自己的话说明变更影响原教室预约，通知须等待新预约；已查到的共同空档可保留。只核对这句判断与证据是否一致。"
+      }
+    ]
+  }
+}

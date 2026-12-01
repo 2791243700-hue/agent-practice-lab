@@ -2,7 +2,7 @@
 
 面向零使用经验学习者，通过文字导读和浏览器内实训，学习 Agent 的基本用途、任务设置、资料使用、工具调用与操作授权。
 
-**2026-11-21 更新。** 四关支持恢复已保存的作答。每次实训记住选用的模型，学习记录显示课程版本、已完成轮数和最近任务。导出 ZIP 中的 `学习摘要.md` 可按轮次阅读回答和已生成的 Tips。
+**2026-12-01 更新。** 第五关加入汇报计划、教室变更预演和本地核对提示。每关支持恢复作答，导出 ZIP 可按轮次查看回答和 Tips。前端使用 Next.js 16.4.5。
 
 第一关 1.3.0 的必做任务是两轮对话和一句复盘，小变式选做。第二至四关当前为 1.1.0。验收流程见[新手使用说明](docs/user-guide.md)，兼容范围与发布验证见[版本索引](docs/project-status.md)。
 
@@ -24,27 +24,29 @@ npm --prefix apps/web ci
 
 ## 首版范围
 
-首页按已配置凭据隐藏或恢复准备提示；模型设置页的申领建议按当前连接检查结果显示或隐藏。新版课程以客观证据和独立模型内容评分共同决定正式通过，提交前确认调用范围与费用；四关均会保存当前版本的复盘或核对作答。学习记录显示课程版本、已完成轮数和最近任务；导出 ZIP 可按轮次阅读学习摘要和已生成的 Tips。旧版本继续沿用原验收规则。
+首页按已发布课程计算学习进度。新版课程以客观证据和模型内容评分共同决定正式通过，提交前确认调用范围与费用。每关保存当前版本的复盘或核对作答。旧版本继续沿用原验收规则。
 
 - 本地运行、浏览器操作；学生自行申请并配置模型服务 API Key。
 - 使用统一教学 Agent，每关先读介绍，再实践并查看反馈。
 - 验收结合真实操作过程、任务结果和概念理解；模拟运行不计正式通过。
 - 登录和线上部署保留扩展接口，首版不建设账号系统或云端服务。
 
-## 四个入门关卡
+## 入门关卡
 
 1. **让 Agent 理解任务**：描述目标、约束和输出要求。
 2. **给 Agent 足够的资料**：理解上下文、材料读取与来源核对。
 3. **让 Agent 使用工具**：查看工具输入、执行结果和信息使用过程。
 4. **管理权限并检查成果**：练习拒绝和批准，检查产物并提交。
+5. **让 Agent 拆解复杂任务**：遇到教室变更时调整预约和通知，保留已查到的共同空档。
 
 ## 设计文档
 
 - [本地版设计与架构](outputs/local-agent-learning-design.md)
-- [四关导读](outputs/lesson-introductions.md)
+- [前四关导读](outputs/lesson-introductions.md)
+- [十一关课程设计](docs/superpowers/specs/2026-12-01-eleven-lessons-design.md)
 - [分阶段实施计划](outputs/local-agent-learning-implementation-plan.md)
 - [双人分工与 GitHub 协作](outputs/two-person-github-collaboration-plan.md)
-- [v0.1.0 接口契约与调用规则](contracts/README.md)（41 个 HTTP 操作、116 个 schema、11 类事件）
+- [v0.1.0 接口契约与调用规则](contracts/README.md)（43 个 HTTP 操作、127 个 schema、11 类事件）
 - [机器可读 OpenAPI](contracts/openapi.json)与[生成的 TypeScript 类型](contracts/types.d.ts)
 - [后端安装、启动与前端联调](docs/backend.md)
 - [后端验证报告](docs/runtime-validation.md)
@@ -76,7 +78,7 @@ git switch main
 ```text
 apps/web/        Next.js 前端、同源代理、前端依赖锁文件
 apps/api/        后端与 Agent（已实现）
-content/lessons/ 四关导读、材料和模板（已有基础课程包）
+content/lessons/ 五关导读、材料和版本化模板
 contracts/      HTTP 与事件契约、生成类型和校验工具（当前已有）
 tests/e2e/      浏览器验收
 scripts/        Windows 本地启停

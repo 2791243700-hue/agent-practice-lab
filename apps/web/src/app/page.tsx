@@ -77,12 +77,13 @@ export default function Home() {
     };
   }, []);
   const completed = lessons?.filter((l) => l.completed).length ?? 0;
+  const total = lessons?.length ?? 0;
   return (
     <>
       <Heading
         eyebrow="LEARN BY DOING"
         title="第一次使用 Agent，从这里开始。"
-        description="不用写代码，也不用先懂所有术语。四个小实验，带你从说清任务到检查成果。"
+        description="不用写代码，也不用先懂所有术语。从说清任务开始，在实验里逐步学会使用 Agent。"
       />
       <section className="hero">
         <div className="hero-content">
@@ -132,15 +133,19 @@ export default function Home() {
             <small>按顺序学习，也可以随时回看</small>
           </span>
         </div>
-        <div className="progress-summary">
-          <span>
-            {completed}
-            <em> / 4 关正式完成</em>
-          </span>
-          <div className="progress-track">
-            <i style={{ width: `${completed * 25}%` }} />
+        {lessons && (
+          <div className="progress-summary">
+            <span>
+              {completed}
+              <em> / {total} 关正式完成</em>
+            </span>
+            <div className="progress-track">
+              <i
+                style={{ width: `${total ? (completed / total) * 100 : 0}%` }}
+              />
+            </div>
           </div>
-        </div>
+        )}
       </div>
       <ErrorBox error={error} retry={load} />
       {!lessons && !error ? (
@@ -149,7 +154,7 @@ export default function Home() {
         <>
           <div className="section-title">
             <h2>
-              四个实验，逐步上手 <span>THE LEARNING PATH</span>
+              课程实验 <span>THE LEARNING PATH</span>
             </h2>
             <span>阅读 → 实践 → 反馈</span>
           </div>

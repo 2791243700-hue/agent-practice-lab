@@ -25,5 +25,6 @@ export const toolLabels = {
   list_materials: "查看可用材料",
   read_material: "读取课程材料",
   lookup_course: "查询课程安排",
+  propose_plan: "提交计划",
   save_todos: "保存待办清单",
 };
