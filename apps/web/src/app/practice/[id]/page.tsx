@@ -158,6 +158,7 @@ function Practice({ id }: { id: string }) {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [profileId, setProfileId] = useState("");
   const [input, setInput] = useState("");
+  const taskInputRef = useRef<HTMLTextAreaElement>(null);
   const [showShortcutHint, setShowShortcutHint] = useState(false);
   useEffect(() => {
     try {
@@ -1011,6 +1012,7 @@ function Practice({ id }: { id: string }) {
                   </label>
                   <textarea
                     id="task-input"
+                    ref={taskInputRef}
                     required
                     maxLength={10000}
                     rows={4}
@@ -1129,6 +1131,10 @@ function Practice({ id }: { id: string }) {
             )}
           </section>
           <SubmissionPanel
+            onFocusTask={() => {
+              taskInputRef.current?.scrollIntoView({ block: "center" });
+              taskInputRef.current?.focus({ preventScroll: true });
+            }}
             incompleteHistory={runs.flatMap((run, index) =>
               historyProblems[run.id] ? [index + 1] : [],
             )}

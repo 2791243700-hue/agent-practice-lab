@@ -56,11 +56,13 @@ export function PlanningPanel({
   runState,
   disabled,
   onChange,
+  onFocusTask,
 }: {
   attemptId: string;
   runState: string;
   disabled: boolean;
   onChange: (value: Activity | null) => void;
+  onFocusTask: () => void;
 }) {
   const endpoint = `/attempts/${pathId(attemptId)}/activity`;
   const [activity, setActivity] = useState<Activity | null>(null);
@@ -123,9 +125,18 @@ export function PlanningPanel({
           {!ready && (
             <p>
               {state.room_unavailable
-                ? "请在上方发起新一轮，让 Agent 保留已查空档并调整预约和通知。"
+                ? "发起新一轮，让 Agent 保留已查空档并调整预约和通知。"
                 : "请在上方让 Agent 给出汇报计划。"}
             </p>
+          )}
+          {state.room_unavailable && !ready && !disabled && (
+            <button
+              type="button"
+              className="button secondary"
+              onClick={onFocusTask}
+            >
+              返回任务输入
+            </button>
           )}
           {completed < 3 && (reveal || ready) && (
             <button

@@ -78,8 +78,8 @@ ModelProfile.revision 初始为 1，非敏感配置或内存凭据变更时递�
 | POST /runs | attempt_id、expected_attempt_revision、profile_id、input_text；幂等键 | 202 Run |
 | GET /attempts/{attempt_id}/runs | cursor、limit 可选 | 运行历史 |
 | GET /runs/{run_id} | 运行 ID | 状态、脱敏快照、用量、pending_approval |
-| GET /runs/{run_id}/tips | 运行 ID | 已保存的 Tips 或 null，不调用模型 |
-| POST /runs/{run_id}/tips | profile_id、expected_profile_revision、幂等键 | 终态运行的模型学习建议；缓存后直接复用 |
+| GET /runs/{run_id}/tips | 运行 ID | 第五关终态的本地提示，或其他关卡已保存的 Tips；暂无返回 null |
+| POST /runs/{run_id}/tips | profile_id、expected_profile_revision、幂等键 | 第五关返回同一份本地提示；其他关卡生成一次模型建议并缓存 |
 | POST /runs/{run_id}/cancel | `{}` | 202 当前 Run，等待终态确认取消完成 |
 | GET /runs/{run_id}/event-history | after_seq=0、limit=100，上限 500 | 持久化事件分页 |
 | GET /runs/{run_id}/events | after_seq 或 Last-Event-ID | SSE 重放与订阅 |
@@ -281,7 +281,7 @@ AnswerForm、ToolCall、Evidence 和 StoredEvent 的 discriminator.mapping 显�
 - 按 run_id 唯一保存、校验并脱敏；缓存优先于配置检查，删除配置/重启后仍可读。不同幂等键并发也受全局执行槽保护，不会重复请求。生成期间配置不可变更。
 - TIPS_INVALID / 422：服务商未返回约定 JSON，未保存，可手动重试。MODEL_AUTH_FAILED / 401、MODEL_TIMEOUT / 504、MODEL_UNAVAILABLE / 503 为净化错误。重试可能再次产生费用。
 - TIPS_UNCERTAIN / 409：持久待处理标记因进程中断未结束，为避免重复扣费不自动再次生成；已有成功结果始终可读。
-- Tips 是模型建议，不参与正式验收，不修改运行、授权、提交或历史。其用量在 RunTips.usage 单列，不计入执行运行的 Usage；不代表账户完整账单。
+- Tips 用于帮助练习，正式验收独立执行。第五关终态根据本轮记录显示固定的核对提示，`profile_id` 与 `model` 为 null，模型调用次数为 0。旧版第五关缓存及幂等重放返回同一份本地提示，新导出的学习摘要也采用这份提示。其他关卡的模型用量在 RunTips.usage 单列。
 
 2026-10-23 补充：Tips 界面不显示单独的依据段落。新生成仅要求 assessment、gaps、next_steps；为兼容既有 RunTips 响应，evidence 字段保留，新结果固定为空数组。服务商额外返回的依据会丢弃，旧缓存仍可读但不显示该部分。
 

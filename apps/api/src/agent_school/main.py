@@ -144,6 +144,11 @@ def create_app(config: Config | None = None):
                                     409,
                                     False,
                                 )
+                            if operation_id == "generateRunTips":
+                                run = school.store.get("run", request.path_params["run_id"])
+                                hint = school.tips.lesson_hint(run)
+                                if hint is not None:
+                                    return await invoke(hint)
                             return JSONResponse(old["body"], status_code=old["status"])
                         paid_submission = (
                             operation_id == "createSubmission" and body.get("assessment") is not None

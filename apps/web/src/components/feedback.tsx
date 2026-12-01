@@ -272,6 +272,7 @@ export function SubmissionPanel({
   onView,
   onRefresh,
   assessmentProfile,
+  onFocusTask,
 }: {
   attempt: Attempt;
   lesson: Lesson;
@@ -287,6 +288,7 @@ export function SubmissionPanel({
   onView: (id: string) => Promise<void>;
   onRefresh?: () => Promise<void>;
   assessmentProfile?: Profile;
+  onFocusTask: () => void;
 }) {
   const action = useAction();
   const form = lesson.answer_form;
@@ -457,6 +459,7 @@ export function SubmissionPanel({
               runState={runs.map((run) => `${run.id}:${run.status}`).join(",")}
               disabled={disabled}
               onChange={setActivity}
+              onFocusTask={onFocusTask}
             />
           </div>
           <label>

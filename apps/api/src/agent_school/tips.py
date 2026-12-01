@@ -1,4 +1,4 @@
-"""On-demand model coaching, separate from execution and formal grading."""
+"""Learning hints, separate from execution and formal grading."""
 
 import asyncio
 import json
@@ -43,8 +43,50 @@ class TipsService:
         self.client = None
 
     def get(self, run_id):
-        self.store.get("run", run_id)
-        return {"tips": self.store.get("tips", run_id, missing_ok=True)}
+        return {"tips": self.for_run(self.store.get("run", run_id))}
+
+    def for_run(self, run):
+        return self.lesson_hint(run) or self.store.get("tips", run["id"], missing_ok=True)
+
+    def lesson_hint(self, run):
+        attempt = self.school.attempt(run["attempt_id"])
+        if attempt["lesson_id"] != "05-planning" or run["status"] not in TERMINAL:
+            return None
+        plan = next(
+            (
+                event["payload"]["result"]["data"]["steps"]
+                for event in reversed(self.store.event_list(run["id"]))
+                if event["kind"] == "tool.completed"
+                and event["payload"]["result"]["name"] == "propose_plan"
+                and event["payload"]["result"]["status"] == "ok"
+            ),
+            None,
+        )
+        if not plan or run["status"] != "completed":
+            summary = "本轮还没有可用的计划。"
+            steps = ["对照本关任务，补充你需要 Agent 拟定或修改的计划，再发起一轮。"]
+        elif any(step["id"] == "reserve-room" and step["target"] == "B204" for step in plan):
+            summary = "本轮提出了变更后的计划。"
+            steps = [
+                "对照两版计划和已完成的预演记录。哪些工作受变更影响？你从哪里看出来？",
+                "用自己的话说明判断。可以用「___ 需要调整，因为 ___；___ 可以沿用，因为 ___」组织说明。",
+            ]
+        else:
+            summary = "本轮已有初版计划，可以到「计划预演」核对。"
+            steps = ["开始预演前想一想：下一步要等哪个结果？预演后再检查你的判断。"]
+        return {
+            "run_id": run["id"],
+            "attempt_id": run["attempt_id"],
+            "profile_id": None,
+            "model": None,
+            "created_at": run["ended_at"] or run["created_at"],
+            "assessment": summary,
+            "gaps": [],
+            "next_steps": steps,
+            "evidence": [],
+            "usage": {"model_calls": 0, "input_tokens": None, "output_tokens": None},
+            "context_truncated": False,
+        }
 
     def context(self, run):
         attempt = self.school.attempt(run["attempt_id"])
@@ -245,8 +287,7 @@ class TipsService:
 
     async def generate(self, run_id, body):
         run = self.store.get("run", run_id)
-        self.school.attempt(run["attempt_id"])
-        cached = self.store.get("tips", run_id, missing_ok=True)
+        cached = self.for_run(run)
         if cached:
             return cached
         if run["status"] not in TERMINAL or self.school.slot is not None:

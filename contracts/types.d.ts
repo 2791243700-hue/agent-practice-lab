@@ -547,12 +547,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 读取本轮已保存的模型学习建议，不触发模型调用 */
+        /**
+         * 读取本轮已保存的模型学习建议，不触发模型调用
+         * @description 第五关终态按本轮记录提供本地核对提示。其他关卡读取已保存的模型建议。GET 不调用模型。
+         */
         get: operations["getRunTips"];
         put?: never;
         /**
          * 明确点击后单次调用模型生成建议；缓存后不重复调用，不参与正式评分
-         * @description 明确同意后生成一次独立模型建议，按运行缓存；GET 读取缓存不计费。可参考匹配的已保存复盘，编辑草稿不会自动更新缓存。结果不改变正式评分；成功直接返回 RunTips。
+         * @description 第五关返回与 GET 一致的本地核对提示；其他关卡明确同意后生成一次独立模型建议并按运行缓存。结果不改变正式评分。
          */
         post: operations["generateRunTips"];
         delete?: never;
@@ -1441,11 +1444,12 @@ export interface components {
             profile_id: string;
             expected_profile_revision: number;
         };
+        /** @description 第五关终态返回本地核对提示，两项模型字段为 null、模型调用次数为 0。其他关卡返回已生成的模型建议。 */
         RunTips: {
             run_id: string;
             attempt_id: string;
-            profile_id: string;
-            model: string;
+            profile_id: string | null;
+            model: string | null;
             /** Format: date-time */
             created_at: string;
             assessment: string;

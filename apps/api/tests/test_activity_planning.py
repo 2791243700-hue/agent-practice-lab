@@ -2,17 +2,17 @@ import io
 import json
 import zipfile
 
-import httpx
 import pytest
 
 from agent_school.activities.planning import accept_plan, advance_plan, empty_plan, reveal_room_change
 from agent_school.errors import AppError
 from agent_school.runtime.demo_runtime import DemoRuntime
+from agent_school.service import fingerprint
 from conftest import create_attempt, post
 from test_grading import submit
 from test_model_assessment import install, provider, response_for
 from test_runs import start, wait_run
-from test_tips import checked_profile, generate, provider_response
+from test_tips import checked_profile, generate
 
 
 def steps(room="A301", *, notify_after=("reserve-room",)):
@@ -195,34 +195,70 @@ def test_planning_live_assessment_checks_evidence_before_calling_model(client):
         client.portal.call(model.aclose)
 
 
-def test_planning_tips_only_generate_on_request_and_reuse_saved_result(client):
+def test_planning_tips_use_questions_without_model_or_old_answers(client, monkeypatch):
     school = client.app.state.school
     profile = checked_profile(client)
     attempt = create_attempt(client, "05-planning")
     run = start(client, attempt, "为小组汇报拟定计划。")
     wait_run(client, run["id"])
-    calls = []
 
-    def handle(request):
-        calls.append(request.content)
-        return provider_response(
-            {
-                "assessment": "初版计划已排好。",
-                "gaps": ["还没看教室变更。"],
-                "next_steps": ["先预演查共同空档，再查看教室变更。"],
-            }
+    async def unexpected_model(*args, **kwargs):
+        pytest.fail("第五关提示不应调用模型")
+
+    monkeypatch.setattr(school.tips, "request_model", unexpected_model)
+    endpoint = f"/attempts/{attempt['id']}/activity/actions"
+    for revision, kind in [(1, "advance_plan"), (2, "reveal_room_change")]:
+        assert (
+            post(
+                client,
+                endpoint,
+                {"expected_revision": revision, "action": {"kind": kind}},
+                f"planning-question-{revision}",
+            ).status_code
+            == 200
         )
+    revised = start(client, attempt, "换一个教室", "revised-tips-run")
+    wait_run(client, revised["id"])
+    path = f"/api/v1/runs/{revised['id']}/tips"
+    old_answer = "共同空档保留，预约和通知改到 B204。"
+    previous = {
+        "run_id": revised["id"],
+        "attempt_id": attempt["id"],
+        "profile_id": profile["id"],
+        "model": profile["model"],
+        "created_at": revised["created_at"],
+        "assessment": "已生成建议。",
+        "gaps": [],
+        "next_steps": [old_answer],
+        "evidence": [],
+        "usage": {"model_calls": 1, "input_tokens": 20, "output_tokens": 10},
+        "context_truncated": False,
+    }
+    school.store.put("tips", revised["id"], previous)
+    old_key = "previous-tips-request"
+    old_body = {"profile_id": profile["id"], "expected_profile_revision": profile["revision"]}
+    school.store.put(
+        "idempotency",
+        fingerprint(["local-owner", "POST", path, old_key]),
+        {"digest": fingerprint(old_body), "status": 200, "body": previous},
+    )
+    response = client.get(path)
+    assert response.status_code == 200, response.text
+    tips = response.json()["tips"]
+    assert tips["model"] is None and tips["profile_id"] is None
+    assert tips["usage"]["model_calls"] == 0
+    assert "___" in " ".join(tips["next_steps"])
+    assert "B204" not in json.dumps(tips, ensure_ascii=False)
+    assert generate(client, revised, profile).json() == tips
+    assert generate(client, revised, profile, key=old_key).json() == tips
 
-    model = httpx.AsyncClient(transport=httpx.MockTransport(handle))
-    school.tips.client = model
-    try:
-        path = f"/api/v1/runs/{run['id']}/tips"
-        assert client.get(path).json() == {"tips": None}
-        assert not calls
-        result = generate(client, run, profile)
-        assert result.status_code == 200, result.text
-        assert client.get(path).json() == {"tips": result.json()}
-        assert generate(client, run, profile, key="planning-tips-cached").json() == result.json()
-        assert len(calls) == 1 and b"propose_plan" in calls[0]
-    finally:
-        client.portal.call(model.aclose)
+    old_run = client.get(f"/api/v1/runs/{run['id']}/tips").json()["tips"]
+    assert "计划预演" in old_run["assessment"]
+    assert old_run != tips
+    export = post(
+        client, f"/attempts/{attempt['id']}/exports", {"expected_revision": 1}, "planning-tips-export"
+    )
+    download = client.get(f"/api/v1/exports/{export.json()['id']}/download")
+    with zipfile.ZipFile(io.BytesIO(download.content)) as archive:
+        summary = archive.read("学习摘要.md").decode()
+    assert old_answer not in summary and "___" in summary

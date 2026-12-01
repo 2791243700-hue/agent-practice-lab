@@ -152,6 +152,11 @@ class RunService:
             )
         if lesson["manifest"]["id"] == "05-planning":
             state = school.planning.get(attempt["id"])["state"]
+            platform += (
+                "\n最终对话用中文步骤名说明计划及先后关系，保留可读的时间和教室。"
+                "不要复述工具名、参数、版本号、状态字段、英文步骤标识或 JSON。"
+                "提交计划只是记录预演方案；请勿声称已经预约或通知。"
+            )
             if state["room_unavailable"]:
                 platform += (
                     f"\n教室 A301 不可用，B204 可用。共同空档已确认：{state['shared_slot']}。"

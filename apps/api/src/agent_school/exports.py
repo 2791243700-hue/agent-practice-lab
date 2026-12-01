@@ -42,7 +42,7 @@ class ExportService:
         events = []
         answers = {}
         for run in runs:
-            tips = school.store.get("tips", run["id"], missing_ok=True)
+            tips = school.tips.for_run(run)
             clean = {
                 **run,
                 "snapshot": {k: run["snapshot"][k] for k in ("settings", "selected_file_ids")},

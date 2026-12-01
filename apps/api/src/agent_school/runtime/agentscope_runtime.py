@@ -234,7 +234,11 @@ class AgentScopeRuntime:
                                 ToolResultBlock(
                                     id=block.id,
                                     name=block.name,
-                                    output=json.dumps(result.data, ensure_ascii=False),
+                                    output=(
+                                        "已记录计划。请用中文步骤名说明安排，等待学生在页面预演。"
+                                        if result.name == "propose_plan" and result.status == "ok"
+                                        else json.dumps(result.data, ensure_ascii=False)
+                                    ),
                                     state=state,
                                 )
                             )
