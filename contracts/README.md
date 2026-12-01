@@ -123,7 +123,7 @@ ModelProfile.provider 仍固定为 openai-compatible，表示 Chat Completions �
 - GET lesson 不传 version 取最新版；继续已有 Attempt 必须传其 lesson_version。创建实训显式传版本；所有课件和材料按版本存档。version 保持 1—40 字符：最新版按点分段排序，十进制数字段按数值、文本段按字典顺序，同位置数字高于文本，完全等价的分段按原字符串打破平局。它不是完整 SemVer 比较器；例如 1.0.0 高于 1.0.beta，混合文本不会使课程列表失败。
 - 当前课件 ID 为 01-task、02-context、03-tools、04-permission、05-planning。课件、列表和详情的 order 支持 1–11。目录按 lesson_id 去重，只列出每关最新的已发布版本，并按 order 排序。指定版本仍可查看旧导读。
 
-第 05 关的预演使用独立的 activity revision。一次操作只推进一步；查到共同空档后需先揭示变更，预约后才可通知。旧 activity revision 写入返回 409，运行进行中不可推进。运行工具 `propose_plan` 在课件白名单内才能调用，初版与修订来自各自完成的 Run。其他课程的 activity 读取返回 404。
+第 05 关的预演使用独立的 activity revision。一次操作只推进一步；查到共同空档后需先揭示变更，预约后才可通知。旧 activity revision 写入返回 409，运行进行中不可推进。工具 `propose_plan` 暂存本轮候选计划，运行完成时采用本轮最后一版，失败或取消后保留原先可预演的计划。正式评分仅发送本次采用的两轮计划证据。其他课程的 activity 读取返回 404。
 
 第五关草稿为 `{kind:"activity_review", learning_reflection}`。正式提交使用 `{kind:"activity_review", activity_revision, explanation}` 作答。提交证据中的 `kind:"activity"` 保存评分时的活动快照；ZIP 中 `learning.json.activity` 保存导出时的活动状态。
 - Attempt.mode 在创建时固定为 live 或 demo，后续不可修改。demo 仅在 /me.capabilities.demo_enabled=true 时可建，否则 403 DEMO_DISABLED。Run 模式从 Attempt 派生，前端不能直接指定。

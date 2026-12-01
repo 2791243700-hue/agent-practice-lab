@@ -46,10 +46,10 @@ class School:
         self.events = EventStore(self)
         self.approvals = ApprovalBroker(self)
         self.gateway = ToolGateway(self)
-        self.runs = RunService(self)
         from agent_school.activities.planning import PlanningActivity
 
         self.planning = PlanningActivity(self)
+        self.runs = RunService(self)
         from agent_school.exports import ExportService
         from agent_school.submissions import SubmissionService
 

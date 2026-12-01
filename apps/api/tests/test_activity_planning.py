@@ -5,7 +5,9 @@ import zipfile
 import pytest
 
 from agent_school.activities.planning import accept_plan, advance_plan, empty_plan, reveal_room_change
+from agent_school.contracts import ToolCall
 from agent_school.errors import AppError
+from agent_school.runtime.agentscope_runtime import RuntimeFailure
 from agent_school.runtime.demo_runtime import DemoRuntime
 from agent_school.service import fingerprint
 from conftest import create_attempt, post
@@ -76,6 +78,60 @@ def test_plan_requires_unique_steps_and_valid_dependencies():
     for invalid in (duplicate, cycle, unknown):
         with pytest.raises(AppError):
             accept_plan(empty_plan(), invalid, run_id="initial")
+
+
+def test_failed_turn_does_not_replace_a_completed_plan(client):
+    school = client.app.state.school
+    attempt = create_attempt(client, "05-planning")
+    activity = f"/attempts/{attempt['id']}/activity"
+    first = start(client, attempt, "请拟定汇报计划")
+    assert wait_run(client, first["id"])["status"] == "completed"
+    before = client.get("/api/v1" + activity).json()
+    observed = []
+
+    class InterruptedAfterProposal(DemoRuntime):
+        async def stream(self, request, invoke_tool):
+            proposal = await invoke_tool(
+                ToolCall(id="failed-plan-call", name="propose_plan", arguments={"steps": steps()})
+            )
+            observed.append((proposal.status, school.planning.get(attempt["id"])))
+            if proposal.status == "ok":
+                raise RuntimeFailure("MODEL_TIMEOUT")
+            async for event in super().stream(request, invoke_tool):
+                yield event
+
+    school.runs.demo = InterruptedAfterProposal()
+    retry = start(client, attempt, "再拟一版", "failed-plan-run")
+    assert wait_run(client, retry["id"])["status"] == "failed"
+    assert observed == [("ok", before)]
+    assert client.get("/api/v1" + activity).json() == before
+    advanced = post(
+        client,
+        activity + "/actions",
+        {"expected_revision": before["revision"], "action": {"kind": "advance_plan"}},
+        "advance-prior-plan",
+    )
+    assert advanced.status_code == 200, advanced.text
+    assert advanced.json()["state"]["completed_steps"] == ["find-time"]
+
+
+def test_demo_does_not_treat_an_editable_instruction_as_a_room_change(client):
+    attempt = create_attempt(client, "05-planning")
+    path = "/api/v1/attempts/" + attempt["id"]
+    update = client.patch(
+        path,
+        json={
+            "expected_revision": attempt["revision"],
+            "selected_file_ids": attempt["selected_file_ids"],
+            "settings": {**attempt["settings"], "system_instruction": "如果教室 A301 不可用，要说明原因。"},
+        },
+    )
+    assert update.status_code == 200, update.text
+    run = start(client, update.json(), "拟定初版计划")
+    assert wait_run(client, run["id"])["status"] == "completed"
+    plan = client.get(path + "/activity").json()["state"]
+    assert plan["original"]["steps"][1]["target"] == "A301"
+    assert not plan["room_unavailable"]
 
 
 def test_planning_actions_idempotency_and_frozen_submission(client):
@@ -172,8 +228,11 @@ def test_planning_live_assessment_checks_evidence_before_calling_model(client):
         assert result.json()["model_assessment"]["status"] == "skipped"
         assert not requests
 
+        unrelated = start(client, attempt, "一会儿再重新拟定", "planning-discarded-draft", profile["id"])
+        assert wait_run(client, unrelated["id"])["status"] == "completed"
+
         for run_index, actions in enumerate(
-            [[(1, "advance_plan"), (2, "reveal_room_change")], [(4, "advance_plan"), (5, "advance_plan")]]
+            [[(2, "advance_plan"), (3, "reveal_room_change")], [(5, "advance_plan"), (6, "advance_plan")]]
         ):
             run = start(client, attempt, "拟定或修改计划", f"planning-live-round-{run_index}", profile["id"])
             assert wait_run(client, run["id"])["status"] == "completed"
@@ -185,12 +244,13 @@ def test_planning_live_assessment_checks_evidence_before_calling_model(client):
                     f"planning-live-action-{rev}",
                 )
                 assert response.status_code == 200, response.text
-        body["answers"]["activity_revision"] = 6
+        body["answers"]["activity_revision"] = 7
         result = post(client, "/submissions", body, "planning-finished")
         assert result.status_code == 201, result.text
         assert result.json()["passed"]
         assert post(client, "/submissions", body, "planning-finished").json() == result.json()
         assert len(requests) == 1 and b"activity:review" in requests[0]
+        assert unrelated["id"].encode() not in requests[0]
     finally:
         client.portal.call(model.aclose)
 

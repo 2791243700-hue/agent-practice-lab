@@ -26,8 +26,7 @@ class DemoRuntime:
         if "lookup_course" in allowed:
             await call("lookup_course", {"course_id": "agent101"})
         if "propose_plan" in allowed:
-            instruction = request.settings["system_instruction"]
-            room = "B204" if "教室 A301 不可用" in instruction else "A301"
+            room = "B204" if request.planning_room_changed else "A301"
             await call(
                 "propose_plan",
                 {

@@ -103,7 +103,9 @@ export function RunTips({
             {busy === "generate"
               ? "正在生成，稍后即可查看"
               : tips
-                ? "可随时展开回看"
+                ? tips.model === null
+                  ? "可随时展开回看"
+                  : "建议已保存，可随时展开回看"
                 : "不知道下一步怎么改？看看本轮建议"}
           </span>
         </span>

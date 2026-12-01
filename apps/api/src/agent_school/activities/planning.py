@@ -114,6 +114,14 @@ class PlanningActivity:
         value = self.view(
             accept_plan({**current["state"], "revision": current["revision"]}, steps, run_id=run_id)
         )
-        self.store.put("planning", attempt_id, value)
+        self.store.put("planning-proposal", run_id, value)
         version = value["state"]["revised"] or value["state"]["original"]
         return {"activity_revision": value["revision"], "steps": version["steps"]}
+
+    def finish_run(self, run):
+        pending = self.store.get("planning-proposal", run["id"], missing_ok=True)
+        if pending is None:
+            return
+        if run["status"] == "completed":
+            self.store.put("planning", run["attempt_id"], pending)
+        self.store.remove("planning-proposal", run["id"])

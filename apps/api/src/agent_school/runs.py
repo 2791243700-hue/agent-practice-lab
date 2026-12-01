@@ -150,8 +150,10 @@ class RunService:
             platform += "\n本关固定参考通知（已提供，无需读取文件工具）：\n" + "\n\n".join(
                 material["title"] + "\n" + material["content"] for material in lesson["materials"]
             )
+        planning_room_changed = False
         if lesson["manifest"]["id"] == "05-planning":
             state = school.planning.get(attempt["id"])["state"]
+            planning_room_changed = state["room_unavailable"]
             platform += (
                 "\n最终对话用中文步骤名说明计划及先后关系，保留可读的时间和教室。"
                 "不要复述工具名、参数、版本号、状态字段、英文步骤标识或 JSON。"
@@ -176,6 +178,7 @@ class RunService:
             allowed_tools=specs,
             model=access,
             mode=attempt["mode"],
+            planning_room_changed=planning_room_changed,
         )
         context = RunContext(run["id"], attempt, school.config.execution_timeout)
         self.contexts[run["id"]] = context
@@ -195,9 +198,11 @@ class RunService:
                     "EXECUTION_FAILED", "任务未能完成。"
                 )
             self.store.put("run", run_id, run)
+            attempt = self.school.attempt(run["attempt_id"])
+            if attempt["lesson_id"] == "05-planning":
+                self.school.planning.finish_run(run)
             data = {"status": status, "usage": run["usage"], **(payload or {})}
             self.school.events.append(run_id, "run." + status, data)
-            attempt = self.school.attempt(run["attempt_id"])
             if attempt["active_run_id"] == run_id:
                 attempt["active_run_id"] = None
                 self.store.put("attempt", attempt["id"], attempt)

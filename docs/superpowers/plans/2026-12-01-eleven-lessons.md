@@ -42,7 +42,7 @@
 
 ### B · 05 Planning：先交付一关完整样板
 
-2026-12-01 已在本地功能分支接通。验证含浏览器无 Key 演示、续做、冻结提交、正式评阅条件、Tips 缓存和 ZIP 活动记录。模型请求验证使用脚本响应。初学者独立试用待安排；选做以导读中的依赖顺序题提供。
+2026-12-01 已实现第五关试点。已验证无 Key 演示、续做、冻结提交、正式评阅、本地 Tips 和 ZIP 活动记录。DeepSeek 另进行了计划与验收抽样。选做以导读中的依赖顺序题提供，真人独立试用仍待反馈。[实测记录](../../planning-pilot-2026-12-01.md)
 
 - [ ] 新增 `content/lessons/05-planning/`，材料为小组时间表、教室清单及分阶段发布的变更。新增 `apps/api/src/agent_school/activities/planning.py`；共用接线在同包 `__init__.py`、`service.py`（现有 agent_school/service.py）、`main.py`、`lessons.py`、`runs.py`、`tools.py`、`grading.py`。新增 `apps/web/src/components/activity-review.tsx` 与计划视图，接实训页、草稿、提交及记录导出。检查 `contracts.py` 的运行时 DTO，不只改 JSON。
 - [ ] 在活动接口实现学生动作 `advance_plan`（执行下一可行步骤）、`reveal_room_change`（只能在查时段完成且预约尚未完成时揭示）；工具 `propose_plan` 记录模型给出的步骤 ID、依赖、目标与版本。查时段、预约、通知均为教学预演，不写真实日历。拒绝循环／未知依赖；按依赖检查可行性，不比较唯一的文本或排序。

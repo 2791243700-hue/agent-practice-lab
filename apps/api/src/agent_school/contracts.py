@@ -55,6 +55,7 @@ class RuntimeRequest(Value):
     allowed_tools: list[ToolSpec]
     model: ModelAccess | None = None
     mode: Literal["live", "demo"] = "live"
+    planning_room_changed: bool = False
 
 
 class RuntimeEvent(Value):
