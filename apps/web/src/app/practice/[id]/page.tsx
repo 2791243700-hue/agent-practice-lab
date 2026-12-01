@@ -59,6 +59,8 @@ const practiceExamples: Record<string, string> = {
     "假设助手有图书库存查询工具，你让它查一本书是否可借。要查看它是否传入了正确的书名、查询是否成功，以及最后的回答是否与返回结果一致。只说“有库存”还不够。",
   "04-permission":
     "假设助手准备保存一份旅行打包清单，你发现漏了雨伞，可以先拒绝这次保存，请它补充后再检查新的请求。确认后批准，最后打开实际生成的文件，看看雨伞是否真的加进去了。",
+  "05-planning":
+    "请为小组汇报拟定计划。先查共同空档，再预约教室，预约成功后通知组员。说明每一步需要先完成什么。",
 };
 
 async function historyEvents(run: Run): Promise<Event[]> {
@@ -794,7 +796,7 @@ function Practice({ id }: { id: string }) {
             >
               {files.filter((f) => f.kind === "artifact").length === 0 && (
                 <p className="muted small">
-                  尚无产物。第四关批准保存并实际执行成功后会出现在这里。
+                  尚无文件产物。本关生成的文件会在实际保存后出现在这里。
                 </p>
               )}
               {files

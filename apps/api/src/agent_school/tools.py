@@ -80,10 +80,16 @@ class ToolGateway:
                 raise
             status = "error"
             data = {"code": "TOOL_ERROR", "message": "工具操作失败，请检查材料、参数或文件状态。"}
-        result = ToolResult(
-            call_id=call.id, name=call.name, status=status, data=school.credentials.redact(data)
-        )
         with school.store.atomic():
+            if call.name == "propose_plan":
+                try:
+                    data = school.planning.propose(context.attempt["id"], run["id"], call.arguments["steps"])
+                except AppError as exc:
+                    status = "error"
+                    data = {"code": "TOOL_ERROR", "message": exc.body["error"]["message"]}
+            result = ToolResult(
+                call_id=call.id, name=call.name, status=status, data=school.credentials.redact(data)
+            )
             school.store.put(
                 "tool-result",
                 key,

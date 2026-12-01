@@ -116,6 +116,7 @@ class RunService:
             "read_material": "ReadMaterialCall",
             "lookup_course": "LookupCourseCall",
             "save_todos": "SaveTodosCall",
+            "propose_plan": "ProposePlanCall",
         }
         for name in lesson["manifest"]["allowed_tools"]:
             specs.append(
@@ -126,6 +127,8 @@ class RunService:
                         "read_material": "读取所选资料，保留来源",
                         "lookup_course": "查询课程安排",
                         "save_todos": "保存带任务 ID、日期和材料来源的待办，需要用户逐次批准",
+                        "propose_plan": "提交汇报计划。步骤为 find-time、reserve-room、notify-group；"
+                        "查时段的 target 是 shared-slot，预约和通知使用当前教室编号。",
                     }[name],
                     input_schema=school.contracts.schema(mapping[name])["properties"]["arguments"],
                     approval_required=name == "save_todos",
@@ -147,6 +150,15 @@ class RunService:
             platform += "\n本关固定参考通知（已提供，无需读取文件工具）：\n" + "\n\n".join(
                 material["title"] + "\n" + material["content"] for material in lesson["materials"]
             )
+        if lesson["manifest"]["id"] == "05-planning":
+            state = school.planning.get(attempt["id"])["state"]
+            if state["room_unavailable"]:
+                platform += (
+                    f"\n教室 A301 不可用，B204 可用。共同空档已确认：{state['shared_slot']}。"
+                    "请保留已完成步骤，提交更新后的计划。"
+                )
+            else:
+                platform += "\n先为 A301 提交初版计划。查时段不依赖其他步骤，预约依赖查时段，通知依赖预约。"
         settings = {
             **attempt["settings"],
             "system_instruction": platform + "\n学生设置：\n" + attempt["settings"]["system_instruction"],

@@ -12,7 +12,7 @@ export default function Help() {
         <h2>一次完整学习，分五步</h2>
         <ol>
           <li>
-            <strong>选课程、读导读。</strong>四关都可以免费阅读，无需配置
+            <strong>选课程、读导读。</strong>课程导读可以免费阅读，无需配置
             Key。点击开始会创建独立实训，保留对应课程版本。
           </li>
           <li>

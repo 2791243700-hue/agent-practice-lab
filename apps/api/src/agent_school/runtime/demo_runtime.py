@@ -25,6 +25,19 @@ class DemoRuntime:
                 await call("read_material", {"file_id": material.data["materials"][0]["id"]})
         if "lookup_course" in allowed:
             await call("lookup_course", {"course_id": "agent101"})
+        if "propose_plan" in allowed:
+            instruction = request.settings["system_instruction"]
+            room = "B204" if "教室 A301 不可用" in instruction else "A301"
+            await call(
+                "propose_plan",
+                {
+                    "steps": [
+                        {"id": "find-time", "depends_on": [], "target": "shared-slot"},
+                        {"id": "reserve-room", "depends_on": ["find-time"], "target": room},
+                        {"id": "notify-group", "depends_on": ["reserve-room"], "target": room},
+                    ]
+                },
+            )
         if "save_todos" in allowed:
             items = [
                 {

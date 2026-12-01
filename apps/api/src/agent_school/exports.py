@@ -75,6 +75,11 @@ class ExportService:
                         "events": events,
                         "submissions": submissions,
                         "reflection_draft": school.reflection.get_draft(attempt_id),
+                        **(
+                            {"activity": school.planning.get(attempt_id)}
+                            if attempt["lesson_id"] == "05-planning"
+                            else {}
+                        ),
                     },
                     ensure_ascii=False,
                     indent=2,

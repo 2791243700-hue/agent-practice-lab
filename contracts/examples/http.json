@@ -788,6 +788,42 @@
           "learning_reflection": "正在核对。"
         }
       }
+    },
+    {
+      "name": "planning-initial-state",
+      "schema": "PlanningActivity",
+      "value": {
+        "kind": "planning",
+        "revision": 0,
+        "state": {
+          "original": null,
+          "revised": null,
+          "room_unavailable": false,
+          "completed_steps": [],
+          "notifications": [],
+          "shared_slot": null
+        },
+        "evidence_refs": []
+      }
+    },
+    {
+      "name": "planning-room-change",
+      "schema": "PlanningActionRequest",
+      "value": {
+        "expected_revision": 2,
+        "action": {
+          "kind": "reveal_room_change"
+        }
+      }
+    },
+    {
+      "name": "planning-review",
+      "schema": "ActivityReviewAnswers",
+      "value": {
+        "kind": "activity_review",
+        "activity_revision": 6,
+        "explanation": "A301 不可用，需要重做预约。原先查到的共同空档可以保留。"
+      }
     }
   ]
 }

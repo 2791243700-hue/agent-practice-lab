@@ -585,6 +585,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/attempts/{attempt_id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取任务计划预演状态 */
+        get: operations["getActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attempts/{attempt_id}/activity/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 推进步骤或查看教室变更 */
+        post: operations["applyActivityAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -747,7 +781,7 @@ export interface components {
             kind: "artifact";
             prompt: string;
         };
-        AnswerForm: components["schemas"]["ChoiceForm"] | components["schemas"]["FactsForm"] | components["schemas"]["CourseForm"] | components["schemas"]["ArtifactForm"] | components["schemas"]["ReflectionForm"] | components["schemas"]["BriefReflectionForm"];
+        AnswerForm: components["schemas"]["ChoiceForm"] | components["schemas"]["FactsForm"] | components["schemas"]["CourseForm"] | components["schemas"]["ArtifactForm"] | components["schemas"]["ReflectionForm"] | components["schemas"]["BriefReflectionForm"] | components["schemas"]["ActivityReviewForm"];
         LessonSummary: {
             id: string;
             version: string;
@@ -771,7 +805,7 @@ export interface components {
             task_markdown: string;
             completion_criteria: string[];
             materials: components["schemas"]["MaterialInfo"][];
-            allowed_tools: ("list_materials" | "read_material" | "lookup_course" | "save_todos")[];
+            allowed_tools: ("list_materials" | "read_material" | "lookup_course" | "save_todos" | "propose_plan")[];
             settings_policy: components["schemas"]["SettingsPolicy"];
             answer_form: components["schemas"]["AnswerForm"];
             limits: {
@@ -893,7 +927,7 @@ export interface components {
                 items: components["schemas"]["TodoItem"][];
             };
         };
-        ToolCall: components["schemas"]["ListMaterialsCall"] | components["schemas"]["ReadMaterialCall"] | components["schemas"]["LookupCourseCall"] | components["schemas"]["SaveTodosCall"];
+        ToolCall: components["schemas"]["ListMaterialsCall"] | components["schemas"]["ReadMaterialCall"] | components["schemas"]["LookupCourseCall"] | components["schemas"]["SaveTodosCall"] | components["schemas"]["ProposePlanCall"];
         Approval: {
             id: string;
             run_id: string;
@@ -978,7 +1012,7 @@ export interface components {
             room: string;
         };
         /** @description Server selects exactly the lesson-specific shape. No expected answer values are returned by lesson APIs. */
-        Answers: components["schemas"]["ChoiceAnswers"] | components["schemas"]["FactsAnswers"] | components["schemas"]["CourseAnswers"] | components["schemas"]["Empty"] | components["schemas"]["ReflectionAnswers"] | components["schemas"]["BriefReflectionAnswers"];
+        Answers: components["schemas"]["ChoiceAnswers"] | components["schemas"]["FactsAnswers"] | components["schemas"]["CourseAnswers"] | components["schemas"]["Empty"] | components["schemas"]["ReflectionAnswers"] | components["schemas"]["BriefReflectionAnswers"] | components["schemas"]["ActivityReviewAnswers"];
         SubmissionCreate: {
             attempt_id: string;
             expected_attempt_revision: number;
@@ -1034,7 +1068,7 @@ export interface components {
             before_hashes: string[];
             after_hashes: string[];
         };
-        Evidence: components["schemas"]["EventEvidence"] | components["schemas"]["FileEvidence"] | components["schemas"]["AnswerEvidence"] | components["schemas"]["InspectionEvidence"];
+        Evidence: components["schemas"]["EventEvidence"] | components["schemas"]["FileEvidence"] | components["schemas"]["AnswerEvidence"] | components["schemas"]["InspectionEvidence"] | components["schemas"]["ActivityEvidence"];
         SubmissionSummary: {
             id: string;
             attempt_id: string;
@@ -1257,7 +1291,7 @@ export interface components {
         FailedToolResult: {
             call_id: string;
             /** @enum {string} */
-            name: "list_materials" | "read_material" | "lookup_course" | "save_todos";
+            name: "list_materials" | "read_material" | "lookup_course" | "save_todos" | "propose_plan";
             /** @constant */
             status: "error";
             data: {
@@ -1265,7 +1299,7 @@ export interface components {
                 message: string;
             };
         };
-        ToolResult: components["schemas"]["ListMaterialsResult"] | components["schemas"]["ReadMaterialResult"] | components["schemas"]["LookupCourseResult"] | components["schemas"]["SaveTodosResult"] | components["schemas"]["DeniedToolResult"] | components["schemas"]["FailedToolResult"];
+        ToolResult: components["schemas"]["ListMaterialsResult"] | components["schemas"]["ReadMaterialResult"] | components["schemas"]["LookupCourseResult"] | components["schemas"]["SaveTodosResult"] | components["schemas"]["DeniedToolResult"] | components["schemas"]["FailedToolResult"] | components["schemas"]["ProposePlanResult"];
         ToolCompletedEvent: {
             /** @constant */
             schema_version: "0.1.0";
@@ -1627,7 +1661,90 @@ export interface components {
             kind: "artifact";
             learning_reflection: string;
         };
-        AttemptDraftData: components["schemas"]["ReflectionDraftData"] | components["schemas"]["FactsDraftData"] | components["schemas"]["CourseDraftData"] | components["schemas"]["ArtifactDraftData"];
+        AttemptDraftData: components["schemas"]["ReflectionDraftData"] | components["schemas"]["FactsDraftData"] | components["schemas"]["CourseDraftData"] | components["schemas"]["ArtifactDraftData"] | components["schemas"]["ActivityReviewDraftData"];
+        PlanningStep: {
+            /** @enum {string} */
+            id: "find-time" | "reserve-room" | "notify-group";
+            depends_on: ("find-time" | "reserve-room" | "notify-group")[];
+            /** @enum {string} */
+            target: "shared-slot" | "A301" | "B204";
+        };
+        PlanningVersion: {
+            run_id: string;
+            steps: components["schemas"]["PlanningStep"][];
+        };
+        PlanningState: {
+            original: components["schemas"]["PlanningVersion"] | null;
+            revised: components["schemas"]["PlanningVersion"] | null;
+            room_unavailable: boolean;
+            completed_steps: ("find-time" | "reserve-room" | "notify-group")[];
+            notifications: "B204"[];
+            shared_slot: "周三 15:00–16:00" | null;
+        };
+        PlanningActivity: {
+            /** @constant */
+            kind: "planning";
+            revision: number;
+            state: components["schemas"]["PlanningState"];
+            evidence_refs: string[];
+        };
+        PlanningActionRequest: {
+            expected_revision: number;
+            action: {
+                /** @enum {string} */
+                kind: "advance_plan" | "reveal_room_change";
+            };
+        };
+        ActivityReviewForm: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "activity_review";
+            prompt: string;
+        };
+        ActivityReviewAnswers: {
+            /** @constant */
+            kind: "activity_review";
+            activity_revision: number;
+            explanation: string;
+        };
+        ActivityReviewDraftData: {
+            /** @constant */
+            kind: "activity_review";
+            learning_reflection: string;
+        };
+        ActivityEvidence: {
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "activity";
+            activity: components["schemas"]["PlanningActivity"];
+        };
+        ProposePlanCall: {
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            name: "propose_plan";
+            arguments: {
+                steps: components["schemas"]["PlanningStep"][];
+            };
+        };
+        ProposePlanResult: {
+            call_id: string;
+            /** @constant */
+            name: "propose_plan";
+            /** @constant */
+            status: "ok";
+            data: {
+                activity_revision: number;
+                steps: components["schemas"]["PlanningStep"][];
+            };
+        };
     };
     responses: never;
     parameters: never;
@@ -3168,6 +3285,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 统一错误格式；HTTP 状态映射见 README */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanningActivity"];
+                };
+            };
+            /** @description 统一错误格式；HTTP 状态映射见 README */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    applyActivityAction: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanningActionRequest"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanningActivity"];
                 };
             };
             /** @description 统一错误格式；HTTP 状态映射见 README */

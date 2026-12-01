@@ -210,6 +210,10 @@ test("下一关读取失败可重试，且不会阻止留在当前关卡", async
 });
 
 test("最后一关弹窗可返回课程列表，演示结果不宣称正式通关", async ({ page }) => {
+  const { items } = await (await page.request.get("/api/v1/lessons")).json();
+  await page.route("**/api/v1/lessons", (route) =>
+    route.fulfill({ json: { items: items.slice(0, 4) } }),
+  );
   await setup(page, "04-permission", "demo");
   await page.getByRole("button", { name: "提交验收", exact: true }).click();
   const dialog = page.getByRole("dialog");

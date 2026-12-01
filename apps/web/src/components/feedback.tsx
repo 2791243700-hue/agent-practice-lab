@@ -15,6 +15,7 @@ import { dateTime, ErrorBox, useAction } from "./ui";
 import { ConversationReview } from "./conversation-review";
 import { usePracticeDraft } from "@/lib/use-reflection-draft";
 import { BriefReview } from "./brief-review";
+import { PlanningPanel, PlanningSummary } from "./planning-panel";
 import {
   focusValidationField,
   validationAttributes,
@@ -238,6 +239,8 @@ export function SubmissionFeedback({
                           >
                             查看运行事件 #{e.event_seq}
                           </a>
+                        ) : "activity" in e ? (
+                          <PlanningSummary state={e.activity.state} />
                         ) : "answers" in e ? (
                           <pre>{JSON.stringify(e.answers, null, 2)}</pre>
                         ) : (
@@ -290,12 +293,20 @@ export function SubmissionPanel({
   const [option, setOption] = useState("");
   const saved = usePracticeDraft(attempt, form.kind, onRefresh);
   const { draft, setDraft } = saved;
-  const hasPracticeDraft = ["facts", "course", "artifact"].includes(form.kind);
+  const hasPracticeDraft = [
+    "facts",
+    "course",
+    "artifact",
+    "activity_review",
+  ].includes(form.kind);
   const waitingForDraft = hasPracticeDraft && !saved.loaded;
   const facts = draft.kind === "facts" ? draft.facts : {};
   const session = draft.kind === "course" ? draft.session_date : "";
   const room = draft.kind === "course" ? draft.room : "";
   const learningReflection = draft.learning_reflection;
+  const [activity, setActivity] = useState<Schema["PlanningActivity"] | null>(
+    null,
+  );
   function setFacts(value: Schema["FactsDraftData"]["facts"]) {
     setDraft((old) => (old.kind === "facts" ? { ...old, facts: value } : old));
   }
@@ -336,8 +347,24 @@ export function SubmissionPanel({
     check("session", session, "请根据实际查询结果填写课程日期。");
     check("room", room.trim(), "请根据实际查询结果填写教室。");
   }
+  if (form.kind === "activity_review") {
+    check(
+      "activity",
+      activity?.state.notifications.length,
+      "请先完成变更后的计划预演。",
+    );
+    check(
+      "reflection",
+      learningReflection.trim(),
+      "请写一句对教室变更的判断。",
+    );
+  }
   if (needsConsent) {
-    if (form.kind !== "reflection" && form.kind !== "brief_reflection")
+    if (
+      form.kind !== "reflection" &&
+      form.kind !== "brief_reflection" &&
+      form.kind !== "activity_review"
+    )
       check(
         "reflection",
         learningReflection.trim(),
@@ -379,7 +406,8 @@ export function SubmissionPanel({
     if (
       needsConsent &&
       form.kind !== "reflection" &&
-      form.kind !== "brief_reflection"
+      form.kind !== "brief_reflection" &&
+      form.kind !== "activity_review"
     )
       options.learning_reflection = learningReflection;
     setConsentIdentity(null);
@@ -394,6 +422,7 @@ export function SubmissionPanel({
     facts: "核对事实与来源",
     course: "核对工具与查询结果",
     artifact: "核对授权与保存产物",
+    activity_review: "核对计划并提交",
   };
   const guidance = {
     brief_reflection: "核对两轮对话，选择结果判断并说明一句依据。",
@@ -404,6 +433,7 @@ export function SubmissionPanel({
       "系统会核对真实查询记录、课程编号、日期与教室；口头说已查到不能代替工具结果。",
     artifact:
       "系统会核对拒绝未写入、后续批准、保存结果与产物内容；批准不等于已经保存。",
+    activity_review: "系统会核对两版计划和预演结果。",
   };
   return (
     <section className="panel" id="submit">
@@ -419,6 +449,32 @@ export function SubmissionPanel({
         </span>
       </div>
       <ValidationSummary issues={issues} />
+      {form.kind === "activity_review" && (
+        <>
+          <div tabIndex={-1} {...field("activity")}>
+            <PlanningPanel
+              attemptId={attempt.id}
+              runState={runs.map((run) => `${run.id}:${run.status}`).join(",")}
+              disabled={disabled}
+              onChange={setActivity}
+            />
+          </div>
+          <label>
+            {form.prompt}
+            <textarea
+              {...field("reflection")}
+              maxLength={1200}
+              rows={3}
+              disabled={disabled || action.busy || waitingForDraft}
+              value={learningReflection}
+              onChange={(event) => {
+                const value = event.target.value;
+                setDraft((old) => ({ ...old, learning_reflection: value }));
+              }}
+            />
+          </label>
+        </>
+      )}
       {incompleteHistory.length > 0 && (
         <p className="notice warning">
           第 {incompleteHistory.join("、")}{" "}
@@ -513,7 +569,8 @@ export function SubmissionPanel({
                 )}
               </p>
               {form.kind !== "reflection" &&
-                form.kind !== "brief_reflection" && (
+                form.kind !== "brief_reflection" &&
+                form.kind !== "activity_review" && (
                   <label>
                     我的核对说明
                     <textarea
@@ -591,6 +648,12 @@ export function SubmissionPanel({
             onSubmit={(e) => {
               e.preventDefault();
               let answers: Schema["Answers"] = {};
+              if (form.kind === "activity_review" && activity)
+                answers = {
+                  kind: "activity_review",
+                  activity_revision: activity.revision,
+                  explanation: learningReflection.trim(),
+                };
               if (form.kind === "choice")
                 answers = { question_id: form.question_id, option_id: option };
               if (form.kind === "facts")

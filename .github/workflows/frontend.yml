@@ -8,6 +8,7 @@ on:
       - 'apps/web/**'
       - 'tests/e2e/**'
       - 'contracts/**'
+      - 'content/lessons/**'
       - 'apps/api/**'
       - '.github/workflows/frontend.yml'
 

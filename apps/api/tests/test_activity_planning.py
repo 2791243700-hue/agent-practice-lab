@@ -1,0 +1,228 @@
+import io
+import json
+import zipfile
+
+import httpx
+import pytest
+
+from agent_school.activities.planning import accept_plan, advance_plan, empty_plan, reveal_room_change
+from agent_school.errors import AppError
+from agent_school.runtime.demo_runtime import DemoRuntime
+from conftest import create_attempt, post
+from test_grading import submit
+from test_model_assessment import install, provider, response_for
+from test_runs import start, wait_run
+from test_tips import checked_profile, generate, provider_response
+
+
+def steps(room="A301", *, notify_after=("reserve-room",)):
+    return [
+        {"id": "find-time", "depends_on": [], "target": "shared-slot"},
+        {"id": "reserve-room", "depends_on": ["find-time"], "target": room},
+        {"id": "notify-group", "depends_on": list(notify_after), "target": room},
+    ]
+
+
+def test_replan_preserves_completed_step_and_only_notifies_after_new_reservation():
+    initial = accept_plan(empty_plan(), steps(), run_id="initial")
+    checked = advance_plan(initial)
+    changed = reveal_room_change(checked)
+    revised = accept_plan(changed, steps("B204"), run_id="revision")
+    reserved = advance_plan(revised)
+    complete = advance_plan(reserved)
+    assert initial["original"]["steps"][1]["target"] == "A301"
+    assert revised["completed_steps"] == ["find-time"]
+    assert complete["completed_steps"] == ["find-time", "reserve-room", "notify-group"]
+    assert complete["notifications"] == ["B204"]
+    assert complete["revision"] == 6
+
+
+def test_room_change_must_follow_time_check_and_precede_reservation():
+    initial = accept_plan(empty_plan(), steps(), run_id="initial")
+    with pytest.raises(AppError):
+        reveal_room_change(initial)
+    checked = advance_plan(initial)
+    with pytest.raises(AppError):
+        advance_plan(checked)
+    revised = accept_plan(reveal_room_change(checked), steps("B204"), run_id="revision")
+    reserved = advance_plan(revised)
+    with pytest.raises(AppError):
+        reveal_room_change(reserved)
+    assert reserved["completed_steps"] == ["find-time", "reserve-room"]
+
+
+def test_change_blocks_execution_of_old_plan_and_invalid_revisions():
+    checked = advance_plan(accept_plan(empty_plan(), steps(), run_id="initial"))
+    changed = reveal_room_change(checked)
+    with pytest.raises(AppError):
+        advance_plan(changed)
+    with pytest.raises(AppError):
+        accept_plan(changed, steps(), run_id="revision")
+    with pytest.raises(AppError):
+        accept_plan(changed, steps("B204", notify_after=("find-time",)), run_id="revision")
+    with pytest.raises(AppError):
+        accept_plan(changed, steps("B204"), run_id="initial")
+    assert changed["completed_steps"] == ["find-time"]
+    assert changed["notifications"] == []
+
+
+def test_plan_requires_unique_steps_and_valid_dependencies():
+    duplicate = steps()
+    duplicate[2] = duplicate[1]
+    cycle = steps()
+    cycle[0]["depends_on"] = ["notify-group"]
+    unknown = steps()
+    unknown[1]["depends_on"].append("not-a-step")
+    for invalid in (duplicate, cycle, unknown):
+        with pytest.raises(AppError):
+            accept_plan(empty_plan(), invalid, run_id="initial")
+
+
+def test_planning_actions_idempotency_and_frozen_submission(client):
+    attempt = create_attempt(client, "05-planning")
+    endpoint = f"/attempts/{attempt['id']}/activity"
+
+    def get_activity():
+        response = client.get("/api/v1" + endpoint)
+        assert response.status_code == 200
+        return response.json()
+
+    def act(kind, expected, key):
+        return post(
+            client, endpoint + "/actions", {"expected_revision": expected, "action": {"kind": kind}}, key
+        )
+
+    assert get_activity()["revision"] == 0
+    start_first = start(client, attempt, "请拟定汇报计划")
+    assert wait_run(client, start_first["id"])["status"] == "completed"
+    first = act("advance_plan", 1, "check-time-key")
+    assert first.status_code == 200, first.text
+    assert act("advance_plan", 1, "check-time-key").json() == first.json()
+    assert act("reveal_room_change", 1, "stale-view-key").status_code == 409
+    assert act("reveal_room_change", 2, "reveal-room-key").status_code == 200
+    assert act("advance_plan", 3, "advance-without-plan").status_code == 422
+    before = submit(
+        client,
+        attempt,
+        {"kind": "activity_review", "activity_revision": 3, "explanation": "先改预约。"},
+        "incomplete-planning",
+    )
+    assert not before["evaluation_passed"]
+    second = start(client, attempt, "保留已确认时间，改用新教室。", "revise-planning-key")
+    assert wait_run(client, second["id"])["status"] == "completed"
+    assert act("advance_plan", 4, "reserve-room-key").status_code == 200
+    assert act("advance_plan", 5, "send-notice-key").status_code == 200
+    completed = get_activity()
+    assert completed["state"]["notifications"] == ["B204"]
+    result = submit(
+        client,
+        attempt,
+        {
+            "kind": "activity_review",
+            "activity_revision": 6,
+            "explanation": "A301 不可用，要重做预约；共同空档没有变。",
+        },
+    )
+    assert result["evaluation_passed"] and not result["passed"]
+    assert any(e.get("activity") == completed for e in result["evidence"])
+    other = create_attempt(client, "05-planning", key="isolated-plan-key")
+    independent = client.get(f"/api/v1/attempts/{other['id']}/activity").json()
+    assert independent["revision"] == 0 and independent["evidence_refs"] == []
+    old = client.get("/api/v1/submissions/" + before["id"]).json()
+    assert old["evidence"][0]["activity"]["revision"] == 3
+    export = post(client, f"/attempts/{attempt['id']}/exports", {"expected_revision": 1}, "planning-export")
+    assert export.status_code == 201, export.text
+    download = client.get(f"/api/v1/exports/{export.json()['id']}/download")
+    with zipfile.ZipFile(io.BytesIO(download.content)) as archive:
+        learning = json.loads(archive.read("learning.json"))
+    assert learning["activity"] == completed
+    assert any(e.get("activity") == completed for s in learning["submissions"] for e in s["evidence"])
+
+
+def test_planning_live_assessment_checks_evidence_before_calling_model(client):
+    school = client.app.state.school
+    profile = checked_profile(client)
+    school.runs.runtime = DemoRuntime()
+    attempt = create_attempt(client, "05-planning", mode="live")
+    endpoint = f"/attempts/{attempt['id']}/activity/actions"
+    body = {
+        "attempt_id": attempt["id"],
+        "expected_attempt_revision": attempt["revision"],
+        "answers": {
+            "kind": "activity_review",
+            "activity_revision": 0,
+            "explanation": "A301 不可用，需替换预约后再通知。已核对的共同空档可保留。",
+        },
+        "assessment": {
+            "profile_id": profile["id"],
+            "expected_profile_revision": profile["revision"],
+            "consent": True,
+        },
+    }
+    requests = []
+
+    def handle(request):
+        requests.append(request.content)
+        return provider(response_for(request))
+
+    model = install(client, school, handle)
+    try:
+        result = post(client, "/submissions", body, "planning-too-early")
+        assert result.status_code == 201, result.text
+        assert result.json()["model_assessment"]["status"] == "skipped"
+        assert not requests
+
+        for run_index, actions in enumerate(
+            [[(1, "advance_plan"), (2, "reveal_room_change")], [(4, "advance_plan"), (5, "advance_plan")]]
+        ):
+            run = start(client, attempt, "拟定或修改计划", f"planning-live-round-{run_index}", profile["id"])
+            assert wait_run(client, run["id"])["status"] == "completed"
+            for rev, kind in actions:
+                response = post(
+                    client,
+                    endpoint,
+                    {"expected_revision": rev, "action": {"kind": kind}},
+                    f"planning-live-action-{rev}",
+                )
+                assert response.status_code == 200, response.text
+        body["answers"]["activity_revision"] = 6
+        result = post(client, "/submissions", body, "planning-finished")
+        assert result.status_code == 201, result.text
+        assert result.json()["passed"]
+        assert post(client, "/submissions", body, "planning-finished").json() == result.json()
+        assert len(requests) == 1 and b"activity:review" in requests[0]
+    finally:
+        client.portal.call(model.aclose)
+
+
+def test_planning_tips_only_generate_on_request_and_reuse_saved_result(client):
+    school = client.app.state.school
+    profile = checked_profile(client)
+    attempt = create_attempt(client, "05-planning")
+    run = start(client, attempt, "为小组汇报拟定计划。")
+    wait_run(client, run["id"])
+    calls = []
+
+    def handle(request):
+        calls.append(request.content)
+        return provider_response(
+            {
+                "assessment": "初版计划已排好。",
+                "gaps": ["还没看教室变更。"],
+                "next_steps": ["先预演查共同空档，再查看教室变更。"],
+            }
+        )
+
+    model = httpx.AsyncClient(transport=httpx.MockTransport(handle))
+    school.tips.client = model
+    try:
+        path = f"/api/v1/runs/{run['id']}/tips"
+        assert client.get(path).json() == {"tips": None}
+        assert not calls
+        result = generate(client, run, profile)
+        assert result.status_code == 200, result.text
+        assert client.get(path).json() == {"tips": result.json()}
+        assert generate(client, run, profile, key="planning-tips-cached").json() == result.json()
+        assert len(calls) == 1 and b"propose_plan" in calls[0]
+    finally:
+        client.portal.call(model.aclose)

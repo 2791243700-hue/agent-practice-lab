@@ -28,6 +28,8 @@ ASSESSOR_PROMPTS = {
     "1.0.0": ASSESSOR_INSTRUCTION,
     "1.1.0": ASSESSOR_INSTRUCTION
     + "\n简版复盘由系统提供两轮原始指令和完整回答，无需学生手工引用、分类或填写下一步指令。只验收新增要求和判断依据，不考查选做小变式。",
+    "1.2.0": ASSESSOR_INSTRUCTION
+    + "\n平台已经核对计划和预演记录。只检查学生的一句判断是否说明为何要重做预约以及为何可保留已查空档。",
 }
 
 
@@ -40,6 +42,8 @@ class ModelAssessor:
         sources = {"student:answers": json.dumps(grader.answers, ensure_ascii=False)}
         if reflection:
             sources["student:reflection"] = reflection
+        if grader.answers.get("kind") == "activity_review":
+            sources["activity:review"] = json.dumps(grader.activity_evidence, ensure_ascii=False)
         selected = (
             {grader.answers["baseline_run_id"], grader.answers["revised_run_id"]}
             if grader.answers.get("kind") in ("reflection", "brief_reflection")
