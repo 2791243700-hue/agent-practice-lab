@@ -1,10 +1,10 @@
 # 前后端接口契约 v0.1.0
 
-> 四关草稿恢复、学习记录摘要和导出的最新说明见[当前版本索引](../docs/project-status.md)。
+> 草稿恢复、学习记录摘要和导出的最新说明见[当前版本索引](../docs/project-status.md)。
 
-更新：2026-12-01。现行契约 v0.1.0 包含 43 个 HTTP 操作、144 个 schema、11 类 SSE 事件。正式验收策略随课程版本固定。机器可读字段见 OpenAPI。
+更新：2026-12-02。现行契约 v0.1.0 包含 43 个 HTTP 操作、144 个 schema、11 类 SSE 事件。正式验收策略随课程版本固定。机器可读字段见 OpenAPI。
 
-学习记录 ZIP 的 `learning.json` 在每个 `runs[]` 元素上提供已缓存的 `tips`，尚未生成时为 `null`。`学习摘要.md` 按轮次列出任务、回答与建议，导出只读取已保存的内容。
+学习记录 ZIP 的 `learning.json` 在每个 `runs[]` 元素上提供 `tips`。第五、六关终态使用本地核对提示，其他关卡使用已缓存的模型建议，暂无建议时为 `null`。`学习摘要.md` 按轮次列出任务、回答与建议，导出不请求模型。
 
 ## 文件与唯一来源
 
@@ -75,7 +75,7 @@ ModelProfile.revision 初始为 1，非敏感配置或内存凭据变更时递�
 | GET /attempts/{attempt_id}/files | 实训 ID | 材料和当前产物列表 |
 | GET /attempts/{attempt_id}/files/{file_id} | 文件 ID | FilePreview，最多 20000 字符 |
 | GET /attempts/{attempt_id}/files/{file_id}/download | 文件 ID | 完整附件下载 |
-| POST /runs | attempt_id、expected_attempt_revision、profile_id、input_text；幂等键 | 202 Run |
+| POST /runs | attempt_id、expected_attempt_revision、profile_id、input_text，第 06 关额外要求 expected_activity_revision，使用幂等键 | 202 Run |
 | GET /attempts/{attempt_id}/runs | cursor、limit 可选 | 运行历史 |
 | GET /runs/{run_id} | 运行 ID | 状态、脱敏快照、用量、pending_approval |
 | GET /runs/{run_id}/tips | 运行 ID | 第五、六关终态的本地提示，或其他关卡已保存的 Tips；暂无返回 null |
@@ -111,7 +111,7 @@ ModelProfile.provider 仍固定为 openai-compatible，表示 Chat Completions �
 
 配置被活跃 Run、连接检查或该配置模型目录请求占用时，修改、删除和清除 Key 返回 409 PROFILE_BUSY。目录、连接检查与 Run 共用一个全局执行槽，不能并发；忙碌返回 409 RUN_BUSY。检查页面先提示会消耗额度，不在输入变化时自动推理。检查最长 30 秒、最多三次推理请求，取消运行接口不用于取消配置检查。
 
-检查执行结束返回 200 ModelProfile，即使认证、文本或工具不通过也通过 connection_check.status=failed 和 error_code 表达。不存在、缺 Key、版本冲突等尚未发起检查的错误使用 HTTP 错误。通过条件为 text_ok=true 且 tools_ok=true，status=passed；失败或 unchecked 不能启动真实 Run。
+检查依次验证普通文本响应、流式工具调用和收到工具结果后的流式续答。检查执行结束返回 200 ModelProfile，认证、文本或工具未通过时使用 connection_check.status=failed 和 error_code。不存在、缺 Key、版本冲突等尚未发起检查的错误使用 HTTP 错误。通过条件为 text_ok=true 且 tools_ok=true，status=passed。真实运行需要当前检查通过。
 
 提交 Key 后前端清空输入状态，禁止持久化。模型、地址、适配类型、Key 变更及后端重启使检查变为 unchecked；只重命名保留检查结果。用旧幂等键重放的结果可能是历史状态，前端之后 GET 配置获取当前状态；后端启动 Run 必须验证当前配置检查与内存凭据状态。多个 profile 独立持有内存凭据；清除 credential 保留非敏感配置，删除 profile 同时清其凭据，不影响其他配置或历史学习记录。重启后配置仍在，credential_status=missing，需重新输入。
 
@@ -125,12 +125,12 @@ ModelProfile.provider 仍固定为 openai-compatible，表示 Chat Completions �
 
 第 05 关的预演使用独立的 activity revision。一次操作只推进一步；查到共同空档后需先揭示变更，预约后才可通知。旧 activity revision 写入返回 409，运行进行中不可推进。工具 `propose_plan` 暂存本轮候选计划，运行完成时采用本轮最后一版，失败或取消后保留原先可预演的计划。正式评分仅发送本次采用的两轮计划证据。
 
-第 06 关的 `MemoryActivity` 记录当前会话、偏好与三次核对结果。活动动作 `start_session` 和 `forget_preference` 使用活动 revision。第六关的 `Run.snapshot.memory` 冻结会话号和本轮读取的偏好来源，旧关卡的运行没有该字段。对话历史按实训及会话隔离。偏好删除仅影响后续读取，已有运行与提交证据保留原样。第 01–04 关的活动读取返回 404。
+第 06 关的 `MemoryActivity` 记录当前会话、偏好与三次核对结果。活动动作 `start_session` 和 `forget_preference` 使用活动 revision。启动本关运行时，用 `expected_activity_revision` 传入页面显示的活动 revision。缺少该字段返回 422，版本冲突返回 409 REVISION_CONFLICT，请求不会启动运行。页面保留原任务并重新读取活动，学生核对会话后可手动发送。`Run.snapshot.memory` 冻结会话号和本轮读取的偏好来源。对话历史按实训及会话隔离。偏好删除仅影响后续读取，已有运行与提交证据可继续查阅。第 01–04 关的活动读取返回 404。
 
 第五、六关草稿为 `{kind:"activity_review", learning_reflection}`。正式提交使用 `{kind:"activity_review", activity_revision, explanation}` 作答。提交证据中的 `kind:"activity"` 保存评分时的活动快照，ZIP 中 `learning.json.activity` 保存导出时的活动状态。
 - Attempt.mode 在创建时固定为 live 或 demo，后续不可修改。demo 仅在 /me.capabilities.demo_enabled=true 时可建，否则 403 DEMO_DISABLED。Run 模式从 Attempt 派生，前端不能直接指定。
-- 同一 Attempt 的多轮 Run 沿用已完成对话及产物；不同 Attempt 隔离。profile_id 在 live 启动时必须非 null，在 demo 时必须为 null，否则 422 MODE_MISMATCH。
-- 材料 ID 是该课程版本稳定的逻辑 ID，复制到不同 Attempt 后用相同逻辑 ID，但读取始终检查 Attempt 归属。selected_file_ids 只能包含本实验预置材料。空列表合法，工具读取只限被选材料。第一关（01-task 且 allowed_tools 为空）的固定通知直接从该实验归档课程材料提供给模型，不依赖 selected_file_ids，不伪造工具读取事件；其他关卡不会自动注入文件正文。浏览器材料预览不代表 Agent 已读取。
+- 同一 Attempt 的运行可使用此前的产物，并沿用同一对话范围内的已完成消息。第 06 关的每次会话有独立对话记录。profile_id 在 live 启动时必须非 null，在 demo 时必须为 null，否则 422 MODE_MISMATCH。
+- 材料 ID 是课程版本内稳定的逻辑 ID。复制到不同 Attempt 后 ID 相同，读取时检查 Attempt 归属。selected_file_ids 只能包含当前实训的预置材料，可以为空。读取材料工具仅访问已选资料。第一关向模型提供归档固定通知，第六关向模型提供当前练习的三项待办。使用材料读取工具的关卡须通过工具获取正文，浏览器预览只供学生查看。
 - 产物 file_id 绑定不可变文件版本；每次保存分配新 ID，当前文件列表只显示最新一组。旧 file_id 在原实验内仍可读取，提交下载绑定提交快照，不能跳转到最新文件。
 - Settings 当前只包含 system_instruction（最多 2000 字符，可为空）和 temperature（0—1）。学生仅能修改 settings_policy.editable_fields 列出的字段，其余必须与原值相同，否则 422 VALIDATION_ERROR。后端应用模型参数兼容性检查，不静默忽略不支持参数。
 - 重置继承旧 lesson_version 和 mode，恢复课程默认设置/材料选择，清空运行对话和产物；旧 Attempt 转为 superseded，旧记录仍可读和导出，不能再启动运行、修改或提交（409 ATTEMPT_SUPERSEDED）。默认 selected_file_ids 为空。
@@ -141,7 +141,7 @@ ModelProfile.provider 仍固定为 openai-compatible，表示 Chat Completions �
 
 Run 状态流转：queued → running ↔ awaiting_approval → completed/failed/cancelled/interrupted。queued 也可进入 failed/cancelled/interrupted。终态不能重新激活；全局最多一个非终态 Run，queued 仅表示已接收、等待立即调度，不是持久任务队列。
 
-POST /runs 成功后立即返回 202，即使已开始运行也如此。同一个键返回原 Run，不再调用模型。终态前另起 Run 返回 409 RUN_BUSY。每轮最多 10 次模型请求、120 秒有效执行时间，不包含授权等待；600 秒授权等待超时后失败。模型未返回 token 用量时用 null，不能当作 0。
+POST /runs 成功后立即返回 202。同一个键返回原 Run，不再调用模型。启动事务回滚会撤销调度并释放运行槽，可沿用同一键重试。终态前另起 Run 返回 409 RUN_BUSY。每轮最多 10 次模型请求、120 秒有效执行时间，授权等待单独计时。授权超过 600 秒后发布过期决定，运行进入 failed 并报告 APPROVAL_EXPIRED。模型未返回 token 用量时用 null，不能当作 0。
 
 实训模型连接超时为 8 秒、读取超时为 30 秒。仅底层明确为 ConnectError/ConnectTimeout、请求尚未发送的建连失败允许等待 0.25 秒后重连一次；不增加 Run 或已发送的推理请求数。读写失败、HTTP 错误和已经开始的响应流均不自动重发。连接检查、模型目录和 Tips 保持各自已有策略。取消和整轮执行预算仍覆盖建连与等待。
 
@@ -228,7 +228,7 @@ evidence_refs 是本次 Submission.evidence 中的 ID：event 引用已持久化
 
 导入和程序内发布都校验课程 manifest、非空导读、至少一条必需规则，以及 evaluator 与答案表单/题目选项/事实来源/课程的匹配；无效配置拒绝发布。Markdown 与 JSON 都校验快照哈希和事实；产物顺序/自然表达不作硬失败条件。文件内容被修改后必须重新提交生成新 Submission；旧成绩、规则版本和证据不变。
 
-导出在实训无活跃 Run 时生成冻结 ZIP（否则 409 ATTEMPT_BUSY），包含课件版本、导读、学习记录、提交和产物；learning.json 的 reflection_draft 保存导出时的 ReflectionDraft 对象（未保存时 draft=null），submissions 包含冻结的 answers/evidence；排除所有模型连接配置、凭据和私有运行令牌。返回 ready 的 Export 后再 GET 下载，不构造可访问任意路径的 URL。
+导出在实训无活跃 Run 时生成冻结 ZIP，否则返回 409 ATTEMPT_BUSY。ZIP 包含课件版本、导读、学习记录、提交和产物。learning.json 的 reflection_draft 保存导出时的 ReflectionDraft 对象，未保存时 draft=null。submissions 包含冻结的 answers/evidence。归档直接读取当前工作区文件及正式提交的冻结快照。导出事务回滚时删除本次 ZIP。客户端取得 ready 的 Export 后使用对应下载接口，包内排除模型连接配置、凭据和私有运行令牌。
 
 ## 8. 统一错误
 
@@ -259,7 +259,7 @@ fields.path 使用 JSON Pointer，如 /answers/facts/0/due_date。retryable 表�
 
 后端 B：实现 Pydantic/路由与全局运行锁、事务及各业务规则；运行事件、四种工具和评分证据对齐 schema。内部 AgentRuntime、CredentialStore 等接口继续遵循实施计划，不把它们全部暴露为 HTTP。
 
-当前契约包含 244 项结构检查；动态行为由后端及浏览器测试覆盖，最新执行结果和对应 CI 见[版本索引](../docs/project-status.md)。本次清理未更改请求、响应、事件或生成类型。外部实测和限制见[真实模型记录](../docs/live-model-validation.md)。结构验证命令：
+当前契约包含 317 项结构检查。动态行为由后端及浏览器测试覆盖，执行结果见[版本索引](../docs/project-status.md)。外部实测和限制见[真实模型记录](../docs/live-model-validation.md)。结构验证命令如下。
 
 ```powershell
 cd contracts
@@ -306,7 +306,7 @@ GET /attempts/{attempt_id}/reflection-draft 未保存时返回 revision=0、draf
 
 ### 草稿字段与提交映射
 
-GET /attempts/{attempt_id}/reflection-draft 对归属正确的实验均可读取；没有记录时返回空草稿，包括旧版或其他关卡。PUT 仅允许 active 实训，支持 reflection、brief_reflection、facts、course、artifact。每次保存完整快照。第一关的两种复盘沿用下表字段；正式提交需映射为对应的 answers。
+GET /attempts/{attempt_id}/reflection-draft 对归属正确的实验均可读取。没有记录时返回空草稿。PUT 仅允许 active 实训，支持 reflection、brief_reflection、facts、course、artifact、activity_review。每次保存完整快照。第一关的两种复盘沿用下表字段，正式提交需映射为对应的 answers。
 
 | ReflectionDraftData 字段 | 类型与未完成值 | 正式 ReflectionAnswers 映射 |
 | --- | --- | --- |
@@ -404,7 +404,7 @@ Tips 缓存保留生成时快照：后续编辑草稿或再次提交不自动刷
 Tips 内部上下文按公开表单实际字段生成：facts 提供 tasks/sources，其他表单提供已有 prompt；不假定所有类型都有 prompt。修复第二关新旧版本生成 Tips 的 INTERNAL_ERROR。HTTP 请求、响应、错误码与缓存语义不变；此次异常在调用模型前发生。新增覆盖五种表单、七个课程版本的回归。简版答案结构样例见 examples/http.json 的 brief-reflection-answer。
 
 
-### 第二至四关的作答草稿
+### 第二至六关的作答草稿
 
 同一 GET/PUT 接口按 attempt_id 读取和保存。请求使用独立的草稿修订号和当前实训修订号，详细请求见 [HTTP 样例](examples/http.json) 中的 `partial-facts-draft`、`partial-course-draft`、`partial-artifact-draft`。
 
@@ -413,5 +413,6 @@ Tips 内部上下文按公开表单实际字段生成：facts 提供 tasks/sourc
 | facts | facts 以课件 task_id 为键，每个已编辑的条目包含 due_date 和 source_id。只填写一个字段时，另一个可为空字符串。 |
 | course | session_date 与 room 均可留空。 |
 | artifact | 保存学生的核对说明。 |
+| activity_review | 保存第五、六关的一句话核对说明。 |
 
-三种快照都带 learning_reflection，可为空，最多 6000 字符。草稿只保存学生填写的内容；模型配置、Key、费用同意均不在快照中。正式提交按原课程版本要求单独授权。读失败或修订号冲突时，客户端可下载本页填写并主动重读。
+以上快照都带 learning_reflection，可为空，最多 6000 字符。草稿只保存学生填写的内容，正式提交按原课程版本要求单独授权。读失败或修订号冲突时，客户端可下载本页填写并主动重读。

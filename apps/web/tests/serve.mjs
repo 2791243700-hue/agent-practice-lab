@@ -115,7 +115,8 @@ const provider = createServer(async (request, response) => {
     return;
   }
   const probe = body.tools?.some((t) => t.function.name === "connection_probe");
-  const message = probe
+  const probeCall = probe && body.messages.at(-1).role !== "tool";
+  const message = probeCall
     ? {
         role: "assistant",
         content: null,
@@ -153,6 +154,17 @@ const provider = createServer(async (request, response) => {
       model: "browser-scripted-model",
       choices: [{ index: 0, delta, finish_reason: null }],
     });
+    if (probe) {
+      const delta = probeCall
+        ? { ...message, tool_calls: [{ index: 0, ...message.tool_calls[0] }] }
+        : message;
+      const end = chunk({});
+      end.choices[0].finish_reason = probeCall ? "tool_calls" : "stop";
+      response.end(
+        `data: ${JSON.stringify(chunk(delta))}\n\ndata: ${JSON.stringify(end)}\n\ndata: [DONE]\n\n`,
+      );
+      return;
+    }
     if (JSON.stringify(body.messages).includes("交互流式测试")) {
       const parts = [1, 2, 3].map(
         (step) =>
@@ -209,7 +221,7 @@ const provider = createServer(async (request, response) => {
     created: 1792220000,
     model: "browser-scripted-model",
     choices: [
-      { index: 0, message, finish_reason: probe ? "tool_calls" : "stop" },
+      { index: 0, message, finish_reason: probeCall ? "tool_calls" : "stop" },
     ],
     usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
   };

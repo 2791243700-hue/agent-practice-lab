@@ -2,8 +2,11 @@ import io
 import json
 import zipfile
 
+import pytest
+
 from conftest import create_attempt, post
 from test_credentials import configure, make_profile
+from test_grading import submit
 from test_runs import start, wait_run
 
 
@@ -28,6 +31,70 @@ def test_export_freezes_learning_data_and_excludes_model_connections(client):
         assert "profile_id" not in content
         assert "test-local-token" not in content
     assert client.get("/api/v1/exports/" + info["id"]).json() == info
+
+
+@pytest.mark.parametrize("fail_zip_write", [False, True])
+def test_export_reads_current_materials_without_copying_submission_snapshots(
+    client, monkeypatch, fail_zip_write
+):
+    school = client.app.state.school
+    attempt = create_attempt(client, "02-context")
+    answers = {"facts": [{"task_id": "submit-summary", "due_date": "2026-11-04", "source_id": "notice-week"}]}
+    submission = submit(client, attempt, answers)
+    snapshots = school.config.data_dir / "snapshots"
+    stored = snapshots / submission["id"]
+    source = stored / "notice-week"
+    original = source.read_bytes()
+    updated = original + b"\nUpdated local material."
+    school.workspace.physical(attempt["id"], "notice-week").write_bytes(updated)
+    temporary_copies = []
+    freeze = school.workspace.freeze
+
+    def track_freeze(attempt_id, snapshot_id):
+        temporary_copies.append(snapshot_id)
+        return freeze(attempt_id, snapshot_id)
+
+    monkeypatch.setattr(school.workspace, "freeze", track_freeze)
+    if fail_zip_write:
+        write = zipfile.ZipFile.writestr
+
+        def fail_current_file(archive, name, data, *args, **kwargs):
+            if name.startswith("files/"):
+                raise OSError("synthetic archive failure")
+            return write(archive, name, data, *args, **kwargs)
+
+        monkeypatch.setattr(zipfile.ZipFile, "writestr", fail_current_file)
+
+    response = post(client, f"/attempts/{attempt['id']}/exports", {"expected_revision": 1}, "export-cleanup")
+
+    assert response.status_code == (500 if fail_zip_write else 201), response.text
+    assert temporary_copies == []
+    assert list(snapshots.iterdir()) == [stored]
+    assert source.read_bytes() == original
+    if not fail_zip_write:
+        raw = client.get(f"/api/v1/exports/{response.json()['id']}/download")
+        assert raw.status_code == 200
+        with zipfile.ZipFile(io.BytesIO(raw.content)) as archive:
+            current = next(name for name in archive.namelist() if name.startswith("files/notice-week/"))
+            assert archive.read(current) == updated
+            assert archive.read(f"submissions/{submission['id']}/notice-week") == original
+
+
+def test_export_removes_zip_if_metadata_transaction_rolls_back(client, monkeypatch):
+    school = client.app.state.school
+    attempt = create_attempt(client)
+    original_put = school.store.put
+
+    def put(kind, key, value, *args, **kwargs):
+        if kind == "idempotency":
+            raise OSError("synthetic idempotency failure")
+        return original_put(kind, key, value, *args, **kwargs)
+
+    monkeypatch.setattr(school.store, "put", put)
+    response = post(client, f"/attempts/{attempt['id']}/exports", {"expected_revision": 1}, "export-rollback")
+    assert response.status_code == 500
+    assert school.store.list("export") == []
+    assert not list((school.config.data_dir / "exports").glob("*.zip"))
 
 
 def test_learning_summary_pairs_completed_answers_and_cached_tips_with_each_round(client, monkeypatch):

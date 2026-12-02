@@ -7,7 +7,7 @@ import pytest
 from agent_school.runtime.demo_runtime import DemoRuntime
 from conftest import create_attempt, post
 from test_model_assessment import install, provider, response_for
-from test_runs import start, wait_run
+from test_runs import run_body, start, wait_run
 from test_tips import checked_profile
 
 
@@ -20,6 +20,14 @@ class CapturingDemo(DemoRuntime):
         self.requests.append(request)
         async for event in super().stream(request, invoke_tool):
             yield event
+
+
+def test_memory_requires_activity_revision_before_starting_run(client):
+    attempt = create_attempt(client, "06-memory")
+    result = post(client, "/runs", run_body(attempt), "memory-no-activity-revision")
+    assert result.status_code == 422
+    assert result.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert client.app.state.school.slot is None
 
 
 def test_demo_only_requests_memory_and_formats_when_student_asks(client):
@@ -95,6 +103,19 @@ def test_memory_lifecycle_uses_only_current_conversation_and_approved_preference
     opened = action("start_session", "open-fresh-session", remembered["revision"])
     assert opened.status_code == 200, opened.text
     assert opened.json() == action("start_session", "open-fresh-session", remembered["revision"]).json()
+    stale = post(
+        client,
+        "/runs",
+        {
+            **run_body(attempt, "只在这次用表格。", profile["id"] if profile else None),
+            "expected_activity_revision": remembered["revision"],
+        },
+        "run-from-old-session",
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["error"]["code"] == "REVISION_CONFLICT"
+    assert school.slot is None
+    assert len(runtime.requests) == 2
     assert action("forget_preference", "outdated-session-view", remembered["revision"]).status_code == 409
     assert action("forget_preference", "need-first-observation").status_code == 422
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, pathId } from "@/lib/api";
 import type { Schema } from "@/lib/types";
 import { ErrorBox, useAction } from "./ui";
@@ -71,59 +71,65 @@ export function MemorySummary({ state }: { state: Activity["state"] }) {
 
 export function MemoryPanel({
   attemptId,
+  value,
+  refreshVersion,
   runState,
   disabled,
   onChange,
   onFocusTask,
 }: {
   attemptId: string;
+  value: Activity | null;
+  refreshVersion: number;
   runState: string;
   disabled: boolean;
   onChange: (value: Activity | null) => void;
   onFocusTask: () => void;
 }) {
   const endpoint = `/attempts/${pathId(attemptId)}/activity`;
-  const [value, setValue] = useState<Activity | null>(null);
+  const readVersion = useRef(0);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [reload, setReload] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const action = useAction();
   useEffect(() => {
     let active = true;
+    const read = ++readVersion.current;
     void api<Activity>(endpoint)
       .then((current) => {
-        if (!active) return;
-        setValue(current);
+        if (!active || read !== readVersion.current) return;
         onChange(current);
         setLoadError(null);
       })
       .catch((error) => {
-        if (!active) return;
+        if (!active || read !== readVersion.current) return;
         setLoadError(error);
         onChange(null);
       });
     return () => {
       active = false;
     };
-  }, [endpoint, onChange, reload, runState]);
+  }, [endpoint, onChange, refreshVersion, reload, runState]);
 
   function attemptAction(
     kind: Schema["MemoryActionRequest"]["action"]["kind"],
   ) {
     if (!value) return;
     void action.act(async () => {
+      readVersion.current += 1;
+      onChange(null);
       try {
         const next = await api<Activity>(`${endpoint}/actions`, {
           method: "POST",
           idempotent: true,
           body: { expected_revision: value.revision, action: { kind } },
         });
-        setValue(next);
         onChange(next);
         setConfirmDelete(false);
         if (kind === "start_session") onFocusTask();
-      } finally {
+      } catch (error) {
         setReload((current) => current + 1);
+        throw error;
       }
     });
   }

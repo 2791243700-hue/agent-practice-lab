@@ -1,10 +1,9 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, ApiError, errorText, pathId } from "./api";
-import { DraftWriter } from "./reflection";
 import type { Attempt, Schema } from "./types";
 export type ReflectionDraftData = Schema["ReflectionDraftData"];
-export const emptyReflectionDraft: ReflectionDraftData = {
+const emptyReflectionDraft: ReflectionDraftData = {
   step: 0,
   beforeStartOffset: 0,
   afterStartOffset: 0,
@@ -40,6 +39,7 @@ const emptyPracticeDrafts: Record<PracticeDraft["kind"], PracticeDraft> = {
 
 // Preserve unsaved SPA edits per attempt. Only an explicit reload discards them.
 const pendingDrafts = new Map<string, Snapshot>();
+const inFlightDraftSaves = new Map<string, Promise<void>>();
 function matchesForm<T extends Snapshot>(
   draft: Snapshot,
   initial: T,
@@ -85,8 +85,10 @@ function useAttemptDraft<T extends Snapshot>(
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [saving, setSaving] = useState(false);
-  const writer = useRef<DraftWriter<T> | null>(null);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "failed">(
+    "idle",
+  );
+  const draftRevision = useRef<{ revision: number } | null>(null);
   const attemptRevision = useRef(attempt.revision);
   attemptRevision.current = attempt.revision;
   const endpoint = `/attempts/${pathId(attempt.id)}/reflection-draft`;
@@ -96,12 +98,15 @@ function useAttemptDraft<T extends Snapshot>(
     const local = pendingDrafts.get(attempt.id);
     const editable = attempt.status === "active";
     setLoaded(false);
-    setSaving(false);
+    setSaveState("idle");
     setConflict(false);
     setError("");
     if (editable && local && matchesForm(local, initial)) setDraft(local);
-    void api<Schema["ReflectionDraft"]>(endpoint)
-      .then((value) => {
+    // The previous page's PUT can still change what the server returns.
+    void Promise.resolve(inFlightDraftSaves.get(attempt.id))
+      .then(async () => {
+        if (cancelled) return;
+        const value = await api<Schema["ReflectionDraft"]>(endpoint);
         if (cancelled) return;
         if (
           value.attempt_id !== attempt.id ||
@@ -122,26 +127,7 @@ function useAttemptDraft<T extends Snapshot>(
             ? ""
             : "已恢复离开前尚未保存的本页填写。自动保存已暂停，请先下载备份，再重新读取服务端草稿。",
         );
-        if (editable)
-          writer.current = new DraftWriter(
-            value.revision,
-            async (revision, snapshot) => {
-              if (cancelled) return revision;
-              const result = await api<Schema["ReflectionDraft"]>(endpoint, {
-                method: "PUT",
-                body: {
-                  expected_revision: revision,
-                  expected_attempt_revision: attemptRevision.current,
-                  draft: snapshot,
-                } satisfies Schema["PutReflectionDraftRequest"],
-              });
-              if (!cancelled) {
-                setHasSaved(true);
-                setSaved(JSON.stringify(snapshot));
-              }
-              return result.revision;
-            },
-          );
+        if (editable) draftRevision.current = { revision: value.revision };
         setLoaded(true);
       })
       .catch((reason) => {
@@ -154,31 +140,50 @@ function useAttemptDraft<T extends Snapshot>(
       });
     return () => {
       cancelled = true;
-      writer.current = null;
+      draftRevision.current = null;
     };
   }, [attempt.id, attempt.status, enabled, endpoint, initial, retry]);
-  const dirty = enabled && JSON.stringify(draft) !== saved;
+  const saving = saveState === "saving";
+  const dirty =
+    enabled && (saveState !== "idle" || JSON.stringify(draft) !== saved);
   useLayoutEffect(() => {
     if (!loaded || !enabled || attempt.status !== "active") return;
     if (dirty) pendingDrafts.set(attempt.id, structuredClone(draft));
     else pendingDrafts.delete(attempt.id);
   }, [attempt.id, attempt.status, draft, dirty, loaded, enabled]);
   useEffect(() => {
-    const currentWriter = writer.current;
+    const loadedDraft = draftRevision.current;
     if (
       !loaded ||
       !dirty ||
+      saveState !== "idle" ||
       error ||
-      !currentWriter ||
+      !loadedDraft ||
       attempt.status !== "active"
     )
       return;
     const timer = setTimeout(() => {
-      setSaving(true);
-      void currentWriter
-        .save(structuredClone(draft))
+      if (draftRevision.current !== loadedDraft) return;
+      const snapshot = structuredClone(draft);
+      setSaveState("saving");
+      const save = api<Schema["ReflectionDraft"]>(endpoint, {
+        method: "PUT",
+        body: {
+          expected_revision: loadedDraft.revision,
+          expected_attempt_revision: attemptRevision.current,
+          draft: snapshot,
+        } satisfies Schema["PutReflectionDraftRequest"],
+      })
+        .then((result) => {
+          if (draftRevision.current !== loadedDraft) return;
+          loadedDraft.revision = result.revision;
+          setHasSaved(true);
+          setSaved(JSON.stringify(snapshot));
+          setSaveState("idle");
+        })
         .catch((reason) => {
-          if (writer.current !== currentWriter) return;
+          if (draftRevision.current !== loadedDraft) return;
+          setSaveState("failed");
           setConflict(
             reason instanceof ApiError &&
               reason.detail.code === "REVISION_CONFLICT",
@@ -188,11 +193,21 @@ function useAttemptDraft<T extends Snapshot>(
           );
         })
         .finally(() => {
-          if (writer.current === currentWriter) setSaving(false);
+          inFlightDraftSaves.delete(attempt.id);
         });
+      inFlightDraftSaves.set(attempt.id, save);
     }, 500);
     return () => clearTimeout(timer);
-  }, [loaded, draft, dirty, error, attempt.status]);
+  }, [
+    loaded,
+    draft,
+    dirty,
+    saveState,
+    error,
+    attempt.id,
+    attempt.status,
+    endpoint,
+  ]);
   useEffect(() => {
     if (!dirty) return;
     const unload = (event: BeforeUnloadEvent) => {

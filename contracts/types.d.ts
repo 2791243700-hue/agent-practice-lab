@@ -119,7 +119,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 文本与工具兼容性检查，会消耗模型额度 */
+        /** 检查普通文本与流式工具调用，会消耗模型额度 */
         post: operations["checkConnection"];
         delete?: never;
         options?: never;
@@ -274,7 +274,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 启动一轮运行；模式从 Attempt 继承 */
+        /**
+         * 启动一轮运行；模式从 Attempt 继承
+         * @description 第 06 关需提交当前 MemoryActivity.revision。缺少 expected_activity_revision 时返回 422，活动版本已变化时返回 409 REVISION_CONFLICT。
+         */
         post: operations["createRun"];
         delete?: never;
         options?: never;
@@ -939,6 +942,8 @@ export interface components {
         RunCreate: {
             attempt_id: string;
             expected_attempt_revision: number;
+            /** @description 第 06 关必填，使用页面所显示记忆活动的 revision，将本轮运行绑定到当前会话及偏好状态。 */
+            expected_activity_revision?: number;
             profile_id: string | null;
             input_text: string;
         };

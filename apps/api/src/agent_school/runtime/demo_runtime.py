@@ -7,9 +7,6 @@ class DemoRuntime:
     def __init__(self):
         self.usage_by_run = {}
 
-    async def cancel(self, run_id):
-        return None
-
     async def stream(self, request, invoke_tool):
         allowed = {v.name for v in request.allowed_tools}
         step = 0

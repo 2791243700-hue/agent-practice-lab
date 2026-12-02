@@ -208,3 +208,56 @@ test("两个页面编辑同一作答时保留冲突文本，并可恢复服务�
   await expect(competing).toHaveValue("已核对服务端日期");
   await expect(conflict).toHaveCount(0);
 });
+
+test("撤销尚未完成的自动保存后，返回实训仍保留撤销结果", async ({ page }) => {
+  const id = await createAttempt(page, "03-tools", "1.1.0");
+  const path = "/practice/" + id;
+  const draftEndpoint = "**/api/v1/attempts/" + id + "/reflection-draft";
+  await page.goto(path);
+  const note = page.getByRole("textbox", { name: "我的核对说明" });
+  await note.fill("保留这一版核对说明");
+  await expect(page.getByText("作答草稿已保存", { exact: true })).toBeVisible();
+
+  let releaseSave!: () => void;
+  const saveGate = new Promise<void>((resolve) => {
+    releaseSave = resolve;
+  });
+  await page.route(draftEndpoint, async (route) => {
+    if (route.request().method() === "PUT") await saveGate;
+    await route.continue();
+  });
+  try {
+    const saveStarted = page.waitForRequest(
+      (request) =>
+        request.url().endsWith("/reflection-draft") &&
+        request.method() === "PUT",
+    );
+    await note.fill("撤销这一版临时修改");
+    await saveStarted;
+    await note.fill("保留这一版核对说明");
+
+    let warned = false;
+    page.once("dialog", (dialog) => {
+      warned = true;
+      return dialog.accept();
+    });
+    await page.getByRole("link", { name: "学习记录", exact: true }).click();
+    await page.locator('a[href="' + path + '"]').click();
+    await expect(note).toBeVisible();
+    const saveFinished = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/reflection-draft") &&
+        response.request().method() === "PUT",
+    );
+    releaseSave();
+    expect((await saveFinished).ok()).toBe(true);
+
+    await expect(note).toHaveValue("保留这一版核对说明");
+    await expect(
+      page.getByRole("button", { name: "下载当前草稿备份" }),
+    ).toBeVisible();
+    expect(warned).toBe(true);
+  } finally {
+    releaseSave();
+  }
+});

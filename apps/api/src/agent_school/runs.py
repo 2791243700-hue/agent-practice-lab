@@ -61,6 +61,10 @@ class RunService:
                 self.finish(run["id"], "interrupted", {"reason": "process_restart"})
 
     def create(self, body):
+        with self.store.atomic():
+            return self._create(body)
+
+    def _create(self, body):
         school = self.school
         attempt = school.attempt(body["attempt_id"], True)
         revision(attempt, body["expected_attempt_revision"])
@@ -68,6 +72,12 @@ class RunService:
             raise AppError("ATTEMPT_BUSY", "正在重置，请稍后重试。", 409, True)
         if school.slot is not None:
             raise AppError("RUN_BUSY", "已有运行或连接检查正在进行。", 409, True)
+        memory = None
+        if attempt["lesson_id"] == "06-memory":
+            expected = body.get("expected_activity_revision")
+            if expected is None:
+                raise AppError(message="发送前请加载第 06 关的当前会话。")
+            memory = school.memory.snapshot(attempt["id"], expected)
         access = None
         profile = None
         if attempt["mode"] == "live":
@@ -78,7 +88,6 @@ class RunService:
         elif body["profile_id"] is not None:
             raise AppError("MODE_MISMATCH", "演示运行不使用个人模型配置。")
         lesson = school.catalog.get(attempt["lesson_id"], attempt["lesson_version"])
-        memory = school.memory.snapshot(attempt["id"]) if attempt["lesson_id"] == "06-memory" else None
         run = {
             "id": new_id("run"),
             "attempt_id": attempt["id"],
@@ -102,6 +111,7 @@ class RunService:
             "started_at": None,
             "ended_at": None,
         }
+        self.store.on_rollback(lambda: self.rollback_create(run["id"]))
         school.slot = run["id"]
         school.busy_profile = body["profile_id"]
         self.store.put("run", run["id"], run)
@@ -220,6 +230,17 @@ class RunService:
         context.task = asyncio.create_task(self.execute(context, request))
         return run
 
+    def release(self, run_id):
+        context = self.contexts.pop(run_id, None)
+        if self.school.slot == run_id:
+            self.school.slot = self.school.busy_profile = None
+        return context
+
+    def rollback_create(self, run_id):
+        context = self.release(run_id)
+        if context and context.task:
+            context.task.cancel()
+
     @staticmethod
     def history_key(attempt_id, memory_session):
         return attempt_id if memory_session is None else f"{attempt_id}~memory-{memory_session}"
@@ -251,15 +272,15 @@ class RunService:
 
     async def execute(self, context, request):
         runtime = self.demo if request.mode == "demo" else self.runtime
-        with self.store.atomic():
-            run = self.store.get("run", context.run_id)
-            run.update(status="running", started_at=now())
-            self.store.put("run", run["id"], run)
-            self.school.events.append(run["id"], "run.started", {"status": "running"})
-        context.resume()
         history = []
         buffers = {}
         try:
+            with self.store.atomic():
+                run = self.store.get("run", context.run_id)
+                run.update(status="running", started_at=now())
+                self.store.put("run", run["id"], run)
+                self.school.events.append(run["id"], "run.started", {"status": "running"})
+            context.resume()
             async for event in runtime.stream(
                 request, lambda call: self.school.gateway.invoke(context, call)
             ):
@@ -331,6 +352,7 @@ class RunService:
                             "MODEL_TIMEOUT": "等待模型服务超时，本轮未完成。请稍后手动重新发送任务。",
                             "MODEL_AUTH_FAILED": "模型服务未接受 API Key，请在模型设置中检查凭据。",
                             "MODEL_UNAVAILABLE": "模型服务连接失败，本轮未完成。请检查网络后手动重新发送任务。",
+                            "APPROVAL_EXPIRED": "授权等待超时，本轮未完成。请重新发送任务，并在有效时间内处理授权。",
                         }.get(code, "任务未完成，请查看工具记录或检查模型连接。"),
                     )
                 },
@@ -338,10 +360,7 @@ class RunService:
             )
         finally:
             context.pause()
-            self.contexts.pop(context.run_id, None)
-            if self.school.slot == context.run_id:
-                self.school.slot = None
-                self.school.busy_profile = None
+            self.release(context.run_id)
 
     def cancel(self, run_id, reason="user"):
         run = self.store.get("run", run_id)
@@ -351,9 +370,7 @@ class RunService:
             context.task.cancel()
             if run["status"] == "queued":
                 run = self.finish(run_id, "cancelled", {"reason": reason})
-                self.contexts.pop(run_id, None)
-                if self.school.slot == run_id:
-                    self.school.slot = self.school.busy_profile = None
+                self.release(run_id)
         return run
 
     async def prepare_reset(self, attempt_id, body):

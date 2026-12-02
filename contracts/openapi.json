@@ -491,7 +491,7 @@
     "/model-profiles/{profile_id}/check": {
       "post": {
         "operationId": "checkConnection",
-        "summary": "文本与工具兼容性检查，会消耗模型额度",
+        "summary": "检查普通文本与流式工具调用，会消耗模型额度",
         "tags": [
           "model-profiles"
         ],
@@ -1124,6 +1124,7 @@
       "post": {
         "operationId": "createRun",
         "summary": "启动一轮运行；模式从 Attempt 继承",
+        "description": "第 06 关需提交当前 MemoryActivity.revision。缺少 expected_activity_revision 时返回 422，活动版本已变化时返回 409 REVISION_CONFLICT。",
         "tags": [
           "runs"
         ],
@@ -3802,6 +3803,12 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
+          },
+          "expected_activity_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "第 06 关必填，使用页面所显示记忆活动的 revision，将本轮运行绑定到当前会话及偏好状态。"
           },
           "profile_id": {
             "anyOf": [

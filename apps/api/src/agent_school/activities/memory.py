@@ -112,8 +112,15 @@ class MemoryActivity:
             self.store.put("memory", attempt_id, state)
             return self.get(attempt_id)
 
-    def snapshot(self, attempt_id):
+    def snapshot(self, attempt_id, expected_revision):
         state = self.state(attempt_id, active=True)
+        if state["revision"] != expected_revision:
+            raise AppError(
+                "REVISION_CONFLICT",
+                "记忆会话已更新，请核对当前会话后重新发送。",
+                409,
+                fields=[{"path": "/expected_activity_revision", "message": "请使用当前记忆会话的版本。"}],
+            )
         if state["session"] == 2 and state["preference"] is None:
             raise AppError(message="偏好已删除。请先开启新会话，再次核对。")
         return {"session": state["session"], "preference": state["preference"]}

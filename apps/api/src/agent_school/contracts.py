@@ -76,7 +76,6 @@ InvokeTool = Callable[[ToolCall], Awaitable[ToolResult]]
 
 class AgentRuntime(Protocol):
     def stream(self, request: RuntimeRequest, invoke_tool: InvokeTool) -> AsyncIterator[RuntimeEvent]: ...
-    async def cancel(self, run_id: str) -> None: ...
 
 
 class IdentityProvider(Protocol):

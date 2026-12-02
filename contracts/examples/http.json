@@ -29,7 +29,7 @@
           "text_ok": true,
           "tools_ok": true,
           "error_code": null,
-          "message": "文本与工具调用检查通过。",
+          "message": "文本与流式工具调用检查通过。",
           "checked_at": "2026-10-17T08:00:00Z"
         },
         "created_at": "2026-10-17T08:00:00Z",
@@ -79,6 +79,17 @@
         "expected_attempt_revision": 1,
         "profile_id": null,
         "input_text": "整理课程待办，保存前请让我检查。"
+      }
+    },
+    {
+      "name": "start-memory-demo-run",
+      "schema": "RunCreate",
+      "value": {
+        "attempt_id": "attempt-memory-example",
+        "expected_attempt_revision": 1,
+        "expected_activity_revision": 0,
+        "profile_id": null,
+        "input_text": "以后按截止日期排序，仅这次用表格。"
       }
     },
     {

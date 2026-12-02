@@ -1,5 +1,78 @@
 import { test, expect } from "../../apps/web/tests/browser";
 
+for (const changeSettings of [false, true]) {
+  test(`第六关在另一标签页${changeSettings ? "保存设置并" : ""}切换会话后保留旧标签页的任务`, async ({
+    page,
+    context,
+  }) => {
+    await page.goto("/lessons/06-memory");
+    await page
+      .getByRole("button", { name: "先试试无 Key 演示（不计正式通过）" })
+      .click();
+    await expect(page).toHaveURL(/\/practice\//);
+    await page
+      .getByLabel("任务说明", { exact: true })
+      .fill("以后按截止日期从早到晚整理待办，仅这一次用表格。");
+    await page.getByRole("button", { name: "发送任务", exact: true }).click();
+    await page.getByRole("button", { name: "批准此次保存" }).click();
+    const nextSession = page.getByRole("button", { name: "开启新会话" });
+    await expect(nextSession).toBeEnabled();
+
+    const oldTab = await context.newPage();
+    await oldTab.goto(page.url());
+    const practice = oldTab.getByRole("region", { name: "记忆练习" });
+    await expect(practice).toContainText("当前是第 1 次会话");
+    const input = oldTab.getByLabel("任务说明", { exact: true });
+    const send = oldTab.getByRole("button", { name: "发送任务", exact: true });
+    await input.fill("请整理这三项待办。");
+    if (changeSettings) {
+      await page.getByRole("checkbox", { name: "三项课程待办" }).check();
+      const saved = page.waitForResponse(
+        (response) =>
+          response.request().method() === "PATCH" &&
+          response
+            .url()
+            .endsWith(
+              new URL(page.url()).pathname.replace(
+                "/practice/",
+                "/api/v1/attempts/",
+              ),
+            ),
+      );
+      await page
+        .getByRole("button", { name: "保存下一轮设置", exact: true })
+        .click();
+      expect((await saved).ok()).toBe(true);
+    }
+    await nextSession.click();
+    await expect(page.getByRole("region", { name: "记忆练习" })).toContainText(
+      "当前是第 2 次会话",
+    );
+
+    const rejected = oldTab.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/v1/runs") &&
+        response.request().method() === "POST",
+    );
+    await send.click();
+    expect((await rejected).status()).toBe(409);
+    await expect(
+      oldTab.getByRole("status").filter({ hasText: "任务已保留" }),
+    ).toBeVisible();
+    await expect(input).toHaveValue("请整理这三项待办。");
+    await expect(practice).toContainText("当前是第 2 次会话");
+    if (changeSettings)
+      await expect(
+        oldTab.getByRole("checkbox", { name: "三项课程待办" }),
+      ).toBeChecked();
+
+    await send.click();
+    await expect(
+      practice.getByRole("region", { name: "新会话的结果" }),
+    ).toContainText("本轮读取了已批准的长期排序偏好。");
+  });
+}
+
 for (const width of [1440, 390]) {
   test(`第六关记忆可核对、删除与续做（${width}px）`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

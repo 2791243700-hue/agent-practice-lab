@@ -1,5 +1,5 @@
 "use client";
-import { useId, useLayoutEffect, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useState } from "react";
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import { pathId } from "@/lib/api";
 import type {
@@ -278,6 +278,9 @@ export function SubmissionPanel({
   onRefresh,
   assessmentProfile,
   onFocusTask,
+  memoryActivity,
+  memoryReload,
+  onMemoryActivityChange,
 }: {
   attempt: Attempt;
   lesson: Lesson;
@@ -294,6 +297,9 @@ export function SubmissionPanel({
   onRefresh?: () => Promise<void>;
   assessmentProfile?: Profile;
   onFocusTask: () => void;
+  memoryActivity: Schema["MemoryActivity"] | null;
+  memoryReload: number;
+  onMemoryActivityChange: (value: Schema["MemoryActivity"] | null) => void;
 }) {
   const action = useAction();
   const form = lesson.answer_form;
@@ -311,10 +317,19 @@ export function SubmissionPanel({
   const session = draft.kind === "course" ? draft.session_date : "";
   const room = draft.kind === "course" ? draft.room : "";
   const learningReflection = draft.learning_reflection;
-  const [activity, setActivity] = useState<Schema["AttemptActivity"] | null>(
-    null,
+  const [planningActivity, setPlanningActivity] = useState<
+    Schema["PlanningActivity"] | null
+  >(null);
+  const updatePlanningActivity = useCallback(
+    (value: Schema["PlanningActivity"] | null) => {
+      setPlanningActivity((current) =>
+        current && value && current.revision > value.revision ? current : value,
+      );
+    },
+    [],
   );
   const memoryLesson = lesson.id === "06-memory";
+  const activity = memoryLesson ? memoryActivity : planningActivity;
   function setFacts(value: Schema["FactsDraftData"]["facts"]) {
     setDraft((old) => (old.kind === "facts" ? { ...old, facts: value } : old));
   }
@@ -471,21 +486,24 @@ export function SubmissionPanel({
             {memoryLesson ? (
               <MemoryPanel
                 attemptId={attempt.id}
+                value={memoryActivity}
+                refreshVersion={memoryReload}
                 runState={runs
                   .map((run) => `${run.id}:${run.status}`)
                   .join(",")}
                 disabled={disabled}
-                onChange={setActivity}
+                onChange={onMemoryActivityChange}
                 onFocusTask={onFocusTask}
               />
             ) : (
               <PlanningPanel
                 attemptId={attempt.id}
-                runState={runs
-                  .map((run) => `${run.id}:${run.status}`)
-                  .join(",")}
+                activity={planningActivity}
+                latestCompletedRunId={
+                  runs.findLast((run) => run.status === "completed")?.id
+                }
                 disabled={disabled}
-                onChange={setActivity}
+                onChange={updatePlanningActivity}
                 onFocusTask={onFocusTask}
               />
             )}

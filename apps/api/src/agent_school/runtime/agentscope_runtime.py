@@ -30,6 +30,7 @@ from agentscope.tool import ToolBase, Toolkit
 from jsonschema import Draft202012Validator
 
 from agent_school.contracts import InvokeTool, RuntimeEvent, RuntimeRequest, ToolCall, ToolSpec
+from agent_school.errors import AppError
 from agent_school.runtime.provider_options import basic_chat_options
 
 
@@ -156,20 +157,13 @@ class AgentScopeRuntime:
     def __init__(self, model_factory: Callable = make_model, redactor=lambda value: value):
         self.model_factory = model_factory
         self.redactor = redactor
-        self.tasks: dict[str, asyncio.Task] = {}
         self.usage_by_run: dict[str, dict] = {}
-
-    async def cancel(self, run_id: str):
-        task = self.tasks.get(run_id)
-        if task and task is not asyncio.current_task():
-            task.cancel()
 
     async def stream(self, request: RuntimeRequest, invoke_tool: InvokeTool) -> AsyncIterator[RuntimeEvent]:
         # The SDK may log provider exception bodies; the app publishes sanitized errors instead.
         logging.getLogger("as").setLevel(logging.CRITICAL + 1)
         allowed = {spec.name: spec for spec in request.allowed_tools}
         model = MeteredModel(self.model_factory(request), allowed, self.redactor)
-        self.tasks[request.run_id] = asyncio.current_task()
         agent = Agent(
             "课程资料助手",
             request.settings.get("system_instruction", ""),
@@ -259,7 +253,7 @@ class AgentScopeRuntime:
                 next_input = continuation
         except asyncio.CancelledError:
             raise
-        except RuntimeFailure:
+        except (AppError, RuntimeFailure):
             raise
         except Exception as exc:
             code = "MODEL_UNAVAILABLE"
@@ -283,7 +277,6 @@ class AgentScopeRuntime:
             raise RuntimeFailure(code) from None
         finally:
             self.usage_by_run[request.run_id] = model.usage()
-            self.tasks.pop(request.run_id, None)
             client = getattr(model.wrapped, "client", None)
             if client is not None:
                 await client.close()

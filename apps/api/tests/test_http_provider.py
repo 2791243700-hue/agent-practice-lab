@@ -25,8 +25,9 @@ def test_live_sdk_http_chain_can_pass_first_lesson_without_exporting_key(client,
             Provider.calls += 1
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             functions = [t["function"]["name"] for t in body.get("tools", [])]
+            probe = "connection_probe" in functions
             message = {"role": "assistant", "content": "已完成任务，请核对课程通知。"}
-            if "connection_probe" in functions:
+            if probe and body["messages"][-1]["role"] != "tool":
                 message = {
                     "role": "assistant",
                     "content": None,
@@ -39,10 +40,14 @@ def test_live_sdk_http_chain_can_pass_first_lesson_without_exporting_key(client,
                     ],
                 }
             if body.get("stream"):
-                Provider.task_requests.append(body)
+                if not probe:
+                    Provider.task_requests.append(body)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.end_headers()
+                delta = {"role": "assistant", "content": message["content"]}
+                if "tool_calls" in message:
+                    delta["tool_calls"] = [{"index": 0, **message["tool_calls"][0]}]
                 chunk = {
                     "id": "chat-example",
                     "object": "chat.completion.chunk",
@@ -51,13 +56,14 @@ def test_live_sdk_http_chain_can_pass_first_lesson_without_exporting_key(client,
                     "choices": [
                         {
                             "index": 0,
-                            "delta": {"role": "assistant", "content": message["content"]},
+                            "delta": delta,
                             "finish_reason": None,
                         }
                     ],
                 }
                 self.wfile.write(("data: " + json.dumps(chunk) + "\n\n").encode())
-                chunk["choices"] = [{"index": 0, "delta": {}, "finish_reason": "stop"}]
+                finish = "tool_calls" if "tool_calls" in message else "stop"
+                chunk["choices"] = [{"index": 0, "delta": {}, "finish_reason": finish}]
                 chunk["usage"] = {"prompt_tokens": 10, "completion_tokens": 3, "total_tokens": 13}
                 self.wfile.write(("data: " + json.dumps(chunk) + "\n\ndata: [DONE]\n\n").encode())
                 return

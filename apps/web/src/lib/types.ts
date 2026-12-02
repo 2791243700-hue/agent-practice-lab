@@ -5,9 +5,7 @@ export type Run = Schema["Run"];
 export type Profile = Schema["ModelProfile"];
 export type Approval = Schema["Approval"];
 export type Submission = Schema["Submission"];
-export type AnswerForm = Schema["AnswerForm"];
 export type Lesson = Schema["LessonDetail"];
-export type ToolCall = Schema["ToolCall"];
 export type Event = Schema["StoredEvent"];
 export type EventPage = Schema["EventPage"];
 export const terminal = (status: Run["status"]) =>

@@ -91,6 +91,6 @@ async def probe_runtime(scenario):
     task = asyncio.create_task(consume())
     if scenario == "cancel":
         await model.started.wait()
-        await runtime.cancel(request.run_id)
+        task.cancel()
     await task
     return result

@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { api, pathId } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
+import { ApiError, api, pathId } from "@/lib/api";
 import type { Schema } from "@/lib/types";
 import { ErrorBox, useAction } from "./ui";
 
@@ -53,58 +53,70 @@ export function PlanningSummary({ state }: { state: Activity["state"] }) {
 
 export function PlanningPanel({
   attemptId,
-  runState,
+  activity,
+  latestCompletedRunId,
   disabled,
   onChange,
   onFocusTask,
 }: {
   attemptId: string;
-  runState: string;
+  activity: Activity | null;
+  latestCompletedRunId?: string;
   disabled: boolean;
   onChange: (value: Activity | null) => void;
   onFocusTask: () => void;
 }) {
   const endpoint = `/attempts/${pathId(attemptId)}/activity`;
-  const [activity, setActivity] = useState<Activity | null>(null);
+  const mutation = useRef(0);
   const [refresh, setRefresh] = useState(0);
   const [loadError, setLoadError] = useState<unknown>(null);
   const action = useAction();
   useEffect(() => {
-    let active = true;
-    void api<Activity>(endpoint)
+    const controller = new AbortController();
+    const startedAt = mutation.current;
+    void api<Activity>(endpoint, { signal: controller.signal })
       .then((value) => {
-        if (!active) return;
-        setActivity(value);
+        if (controller.signal.aborted) return;
         onChange(value);
         setLoadError(null);
       })
       .catch((error) => {
-        if (!active) return;
+        if (controller.signal.aborted || startedAt !== mutation.current) return;
         setLoadError(error);
         onChange(null);
       });
-    return () => {
-      active = false;
-    };
-  }, [endpoint, runState, refresh, onChange]);
+    return () => controller.abort();
+  }, [endpoint, latestCompletedRunId, refresh, onChange]);
 
   async function advance(
     kind: Schema["PlanningActionRequest"]["action"]["kind"],
   ) {
     if (!activity) return;
-    try {
-      await action.act(async () => {
+    await action.act(async () => {
+      try {
         const next = await api<Activity>(`${endpoint}/actions`, {
           method: "POST",
           idempotent: true,
           body: { expected_revision: activity.revision, action: { kind } },
         });
-        setActivity(next);
+        mutation.current += 1;
         onChange(next);
-      });
-    } finally {
-      setRefresh((old) => old + 1);
-    }
+        setLoadError(null);
+      } catch (error) {
+        if (
+          !(error instanceof ApiError) ||
+          error.detail.retryable ||
+          error.detail.code === "REVISION_CONFLICT" ||
+          error.detail.code === "IDEMPOTENCY_IN_PROGRESS" ||
+          error.detail.code === "INTERNAL_ERROR"
+        ) {
+          mutation.current += 1;
+          onChange(null);
+          setRefresh((old) => old + 1);
+        }
+        throw error;
+      }
+    });
   }
 
   const state = activity?.state;
@@ -114,10 +126,7 @@ export function PlanningPanel({
   return (
     <section aria-label="计划预演" className="practice-inset">
       <h3>计划预演</h3>
-      <ErrorBox
-        error={loadError}
-        retry={async () => setRefresh((old) => old + 1)}
-      />
+      <ErrorBox error={loadError} retry={() => setRefresh((old) => old + 1)} />
       <ErrorBox error={action.error} />
       {state && (
         <>
