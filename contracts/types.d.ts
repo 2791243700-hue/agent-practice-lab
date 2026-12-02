@@ -119,7 +119,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 文本与工具兼容性检查，会消耗模型额度 */
+        /** 检查普通文本与流式工具调用，会消耗模型额度 */
         post: operations["checkConnection"];
         delete?: never;
         options?: never;
@@ -274,7 +274,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 启动一轮运行；模式从 Attempt 继承 */
+        /**
+         * 启动一轮运行；模式从 Attempt 继承
+         * @description 第 06 关需提交当前 MemoryActivity.revision。缺少 expected_activity_revision 时返回 422，活动版本已变化时返回 409 REVISION_CONFLICT。
+         */
         post: operations["createRun"];
         delete?: never;
         options?: never;
@@ -549,13 +552,13 @@ export interface paths {
         };
         /**
          * 读取本轮已保存的模型学习建议，不触发模型调用
-         * @description 第五关终态按本轮记录提供本地核对提示。其他关卡读取已保存的模型建议。GET 不调用模型。
+         * @description 第五、六关终态按本轮记录提供本地核对提示。其他关卡读取已保存的模型建议。GET 不调用模型。
          */
         get: operations["getRunTips"];
         put?: never;
         /**
          * 明确点击后单次调用模型生成建议；缓存后不重复调用，不参与正式评分
-         * @description 第五关返回与 GET 一致的本地核对提示；其他关卡明确同意后生成一次独立模型建议并按运行缓存。结果不改变正式评分。
+         * @description 第五、六关返回与 GET 一致的本地核对提示；其他关卡明确同意后生成一次独立模型建议并按运行缓存。结果不改变正式评分。
          */
         post: operations["generateRunTips"];
         delete?: never;
@@ -595,7 +598,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 读取任务计划预演状态 */
+        /** 读取本次实训活动 */
         get: operations["getActivity"];
         put?: never;
         post?: never;
@@ -614,7 +617,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 推进步骤或查看教室变更 */
+        /** 推进本次实训活动 */
         post: operations["applyActivityAction"];
         delete?: never;
         options?: never;
@@ -808,7 +811,7 @@ export interface components {
             task_markdown: string;
             completion_criteria: string[];
             materials: components["schemas"]["MaterialInfo"][];
-            allowed_tools: ("list_materials" | "read_material" | "lookup_course" | "save_todos" | "propose_plan")[];
+            allowed_tools: ("list_materials" | "read_material" | "lookup_course" | "save_todos" | "propose_plan" | "remember_preference" | "arrange_memory_todos")[];
             settings_policy: components["schemas"]["SettingsPolicy"];
             answer_form: components["schemas"]["AnswerForm"];
             limits: {
@@ -930,25 +933,8 @@ export interface components {
                 items: components["schemas"]["TodoItem"][];
             };
         };
-        ToolCall: components["schemas"]["ListMaterialsCall"] | components["schemas"]["ReadMaterialCall"] | components["schemas"]["LookupCourseCall"] | components["schemas"]["SaveTodosCall"] | components["schemas"]["ProposePlanCall"];
-        Approval: {
-            id: string;
-            run_id: string;
-            call_id: string;
-            /** @constant */
-            tool_name: "save_todos";
-            arguments: {
-                items: components["schemas"]["TodoItem"][];
-            };
-            /** @enum {string} */
-            status: "pending" | "approved" | "denied" | "expired" | "cancelled";
-            decision: ("approve" | "deny") | null;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            expires_at: string;
-            decided_at: string | null;
-        } & (unknown & unknown & unknown & unknown & unknown);
+        ToolCall: components["schemas"]["ListMaterialsCall"] | components["schemas"]["ReadMaterialCall"] | components["schemas"]["LookupCourseCall"] | components["schemas"]["SaveTodosCall"] | components["schemas"]["ProposePlanCall"] | components["schemas"]["RememberPreferenceCall"] | components["schemas"]["ArrangeMemoryTodosCall"];
+        Approval: components["schemas"]["SaveTodosApproval"] | components["schemas"]["RememberPreferenceApproval"];
         ApprovalDecision: {
             /** @enum {string} */
             decision: "approve" | "deny";
@@ -956,6 +942,8 @@ export interface components {
         RunCreate: {
             attempt_id: string;
             expected_attempt_revision: number;
+            /** @description 第 06 关必填，使用页面所显示记忆活动的 revision，将本轮运行绑定到当前会话及偏好状态。 */
+            expected_activity_revision?: number;
             profile_id: string | null;
             input_text: string;
         };
@@ -965,6 +953,7 @@ export interface components {
             profile_id: string | null;
             profile_revision: number | null;
             model: string | null;
+            memory?: components["schemas"]["MemorySnapshot"];
         };
         Usage: {
             input_tokens: number | null;
@@ -1294,7 +1283,7 @@ export interface components {
         FailedToolResult: {
             call_id: string;
             /** @enum {string} */
-            name: "list_materials" | "read_material" | "lookup_course" | "save_todos" | "propose_plan";
+            name: "list_materials" | "read_material" | "lookup_course" | "save_todos" | "propose_plan" | "remember_preference" | "arrange_memory_todos";
             /** @constant */
             status: "error";
             data: {
@@ -1302,7 +1291,7 @@ export interface components {
                 message: string;
             };
         };
-        ToolResult: components["schemas"]["ListMaterialsResult"] | components["schemas"]["ReadMaterialResult"] | components["schemas"]["LookupCourseResult"] | components["schemas"]["SaveTodosResult"] | components["schemas"]["DeniedToolResult"] | components["schemas"]["FailedToolResult"] | components["schemas"]["ProposePlanResult"];
+        ToolResult: components["schemas"]["ListMaterialsResult"] | components["schemas"]["ReadMaterialResult"] | components["schemas"]["LookupCourseResult"] | components["schemas"]["SaveTodosResult"] | components["schemas"]["DeniedToolResult"] | components["schemas"]["FailedToolResult"] | components["schemas"]["ProposePlanResult"] | components["schemas"]["RememberPreferenceResult"] | components["schemas"]["ArrangeMemoryTodosResult"] | components["schemas"]["DeniedMemoryResult"];
         ToolCompletedEvent: {
             /** @constant */
             schema_version: "0.1.0";
@@ -1444,7 +1433,7 @@ export interface components {
             profile_id: string;
             expected_profile_revision: number;
         };
-        /** @description 第五关终态返回本地核对提示，两项模型字段为 null、模型调用次数为 0。其他关卡返回已生成的模型建议。 */
+        /** @description 第五、六关终态返回本地核对提示，两项模型字段为 null、模型调用次数为 0。其他关卡返回已生成的模型建议。 */
         RunTips: {
             run_id: string;
             attempt_id: string;
@@ -1686,7 +1675,10 @@ export interface components {
             shared_slot: "周三 15:00–16:00" | null;
         };
         PlanningActivity: {
-            /** @constant */
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
             kind: "planning";
             revision: number;
             state: components["schemas"]["PlanningState"];
@@ -1725,7 +1717,7 @@ export interface components {
              * @enum {string}
              */
             kind: "activity";
-            activity: components["schemas"]["PlanningActivity"];
+            activity: components["schemas"]["AttemptActivity"];
         };
         ProposePlanCall: {
             id: string;
@@ -1749,6 +1741,156 @@ export interface components {
                 steps: components["schemas"]["PlanningStep"][];
             };
         };
+        MemoryPreferenceArguments: {
+            /** @constant */
+            key: "todo_order";
+            /** @constant */
+            value: "due_date_asc";
+        };
+        MemoryPreference: {
+            /** @constant */
+            key: "todo_order";
+            /** @constant */
+            value: "due_date_asc";
+            run_id: string;
+        };
+        MemorySnapshot: {
+            /** @enum {integer} */
+            session: 1 | 2 | 3;
+            preference: components["schemas"]["MemoryPreference"] | null;
+        };
+        MemoryTodoRow: {
+            task_id: string;
+            title: string;
+            /** Format: date */
+            due_date: string;
+        };
+        MemoryObservation: {
+            run_id: string;
+            preference_run_id: string | null;
+            /** @enum {string} */
+            layout: "list" | "table";
+            rows: components["schemas"]["MemoryTodoRow"][];
+        };
+        MemoryState: {
+            /** @enum {integer} */
+            session: 1 | 2 | 3;
+            preference: components["schemas"]["MemoryPreference"] | null;
+            saved_run_id: string | null;
+            initial: components["schemas"]["MemoryObservation"] | null;
+            recalled: components["schemas"]["MemoryObservation"] | null;
+            forgotten: components["schemas"]["MemoryObservation"] | null;
+        };
+        MemoryActivity: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "memory";
+            revision: number;
+            state: components["schemas"]["MemoryState"];
+            evidence_refs: string[];
+            can_start_session: boolean;
+            can_forget: boolean;
+            ready_to_submit: boolean;
+        };
+        MemoryActionRequest: {
+            expected_revision: number;
+            action: {
+                /** @enum {string} */
+                kind: "start_session" | "forget_preference";
+            };
+        };
+        AttemptActivity: components["schemas"]["PlanningActivity"] | components["schemas"]["MemoryActivity"];
+        AttemptActivityAction: components["schemas"]["PlanningActionRequest"] | components["schemas"]["MemoryActionRequest"];
+        RememberPreferenceCall: {
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            name: "remember_preference";
+            arguments: components["schemas"]["MemoryPreferenceArguments"];
+        };
+        ArrangeMemoryTodosCall: {
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            name: "arrange_memory_todos";
+            arguments: {
+                task_ids: string[];
+                /** @enum {string} */
+                layout: "list" | "table";
+            };
+        };
+        RememberPreferenceResult: {
+            call_id: string;
+            /** @constant */
+            name: "remember_preference";
+            /** @constant */
+            status: "ok";
+            data: {
+                preference: components["schemas"]["MemoryPreference"];
+            };
+        };
+        ArrangeMemoryTodosResult: {
+            call_id: string;
+            /** @constant */
+            name: "arrange_memory_todos";
+            /** @constant */
+            status: "ok";
+            data: {
+                /** @enum {string} */
+                layout: "list" | "table";
+                rows: components["schemas"]["MemoryTodoRow"][];
+            };
+        };
+        DeniedMemoryResult: {
+            call_id: string;
+            /** @constant */
+            name: "remember_preference";
+            /** @constant */
+            status: "denied";
+            data: {
+                message: string;
+            };
+        };
+        SaveTodosApproval: {
+            id: string;
+            run_id: string;
+            call_id: string;
+            /** @constant */
+            tool_name: "save_todos";
+            arguments: {
+                items: components["schemas"]["TodoItem"][];
+            };
+            /** @enum {string} */
+            status: "pending" | "approved" | "denied" | "expired" | "cancelled";
+            decision: ("approve" | "deny") | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            decided_at: string | null;
+        } & (unknown & unknown & unknown & unknown & unknown);
+        RememberPreferenceApproval: {
+            id: string;
+            run_id: string;
+            call_id: string;
+            /** @constant */
+            tool_name: "remember_preference";
+            arguments: components["schemas"]["MemoryPreferenceArguments"];
+            /** @enum {string} */
+            status: "pending" | "approved" | "denied" | "expired" | "cancelled";
+            decision: ("approve" | "deny") | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            decided_at: string | null;
+        } & (unknown & unknown & unknown & unknown & unknown);
     };
     responses: never;
     parameters: never;
@@ -3319,7 +3461,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlanningActivity"];
+                    "application/json": components["schemas"]["AttemptActivity"];
                 };
             };
             /** @description 统一错误格式；HTTP 状态映射见 README */
@@ -3346,7 +3488,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PlanningActionRequest"];
+                "application/json": components["schemas"]["AttemptActivityAction"];
             };
         };
         responses: {
@@ -3356,7 +3498,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlanningActivity"];
+                    "application/json": components["schemas"]["AttemptActivity"];
                 };
             };
             /** @description 统一错误格式；HTTP 状态映射见 README */

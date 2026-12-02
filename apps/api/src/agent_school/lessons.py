@@ -54,6 +54,10 @@ class LessonCatalog:
         if not value["intro"].strip() or not any(rule["required"] for rule in manifest["rules"]):
             raise ValueError("Empty intro or no required grading rules")
         self.validate_grading(manifest)
+        if manifest["id"] == "06-memory":
+            from agent_school.activities.memory import read_tasks
+
+            read_tasks(value)
         key = manifest["id"] + "@" + manifest["version"]
         old = self.store.get("lesson", key, owner="system", missing_ok=True)
         if old is not None and old != value:
@@ -83,12 +87,18 @@ class LessonCatalog:
             "approved_todos_artifact": "artifact",
             "reflection_pair": "reflection",
             "plan_revised": "activity_review",
+            "memory_lifecycle": "activity_review",
             "reflection_change": "reflection",
             "reflection_quotes": "reflection",
             "reflection_challenge": "reflection",
         }
         for rule in manifest["rules"]:
             evaluator, params = rule["evaluator"], rule["params"]
+            if evaluator == "memory_lifecycle" and (
+                manifest["id"] != "06-memory"
+                or not {"remember_preference", "arrange_memory_todos"} <= set(manifest["allowed_tools"])
+            ):
+                raise ValueError("Memory evidence requires the memory course and tools")
             if evaluator == "plan_revised" and (
                 manifest["id"] != "05-planning" or "propose_plan" not in manifest["allowed_tools"]
             ):

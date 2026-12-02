@@ -17,9 +17,10 @@ def test_course_catalog_supports_expansion_and_keeps_only_latest_version(client)
     response = client.get("/api/v1/lessons")
     assert response.status_code == 200
     items = response.json()["items"]
-    assert [item["order"] for item in items] == list(range(1, 6))
-    assert items[-1]["version"] == "1.1.0"
-    assert items[-1]["completed"] is False
+    assert [item["order"] for item in items] == list(range(1, 7))
+    entry = next(item for item in items if item["id"] == "05-planning")
+    assert entry["version"] == "1.1.0"
+    assert entry["completed"] is False
     detail = client.get("/api/v1/lessons/05-planning?version=1.0.0")
     assert detail.status_code == 200
     assert detail.json()["version"] == "1.0.0"
@@ -31,7 +32,7 @@ def test_course_catalog_supports_expansion_and_keeps_only_latest_version(client)
 
 def test_intro_available_without_key_and_answers_are_private(client):
     lessons = client.get("/api/v1/lessons").json()["items"]
-    assert [lesson["order"] for lesson in lessons] == list(range(1, 6))
+    assert [lesson["order"] for lesson in lessons] == list(range(1, 7))
     for lesson in lessons:
         response = client.get("/api/v1/lessons/" + lesson["id"])
         assert response.status_code == 200

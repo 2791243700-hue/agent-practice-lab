@@ -1,6 +1,6 @@
 # 十一关课程设计：从一条通知到可运行的课程助理
 
-2026-12-01 已实现第 05 关试点，06–11 为拟实施课程。第五关采用本地核对提示。依据[当前范围](../../project-status.md)、[原始设计](../../../outputs/local-agent-learning-design.md)、[接口契约](../../../contracts/README.md)与[第一关验收](../../brief-reflection-2026-10-30.md)。配套[实施与验收清单](../plans/2026-12-01-eleven-lessons.md)。
+2026-12-01 已实现第 05 关计划试点和第 06 关记忆练习。07–11 为拟实施课程。第五、六关采用本地核对提示。依据[当前范围](../../project-status.md)、[原始设计](../../../outputs/local-agent-learning-design.md)、[接口契约](../../../contracts/README.md)与[第一关验收](../../brief-reflection-2026-10-30.md)。配套[实施与验收清单](../plans/2026-12-01-eleven-lessons.md)。
 
 ## 给学生的学习路线
 

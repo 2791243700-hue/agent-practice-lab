@@ -59,7 +59,7 @@ class ApprovalBroker:
             "id": new_id("approval"),
             "run_id": context.run_id,
             "call_id": call.id,
-            "tool_name": "save_todos",
+            "tool_name": call.name,
             "arguments": call.arguments,
             "status": "pending",
             "decision": None,

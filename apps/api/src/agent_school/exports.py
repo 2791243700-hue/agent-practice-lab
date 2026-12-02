@@ -45,7 +45,11 @@ class ExportService:
             tips = school.tips.for_run(run)
             clean = {
                 **run,
-                "snapshot": {k: run["snapshot"][k] for k in ("settings", "selected_file_ids")},
+                "snapshot": {
+                    k: run["snapshot"][k]
+                    for k in ("settings", "selected_file_ids", "memory")
+                    if k in run["snapshot"]
+                },
                 "tips": {k: tips[k] for k in ("assessment", "gaps", "next_steps", "evidence")}
                 if tips
                 else None,
@@ -60,7 +64,6 @@ class ExportService:
             ]
         submissions = [s for s in school.store.list("submission") if s["attempt_id"] == attempt_id]
         key = new_id("export")
-        snapshot = school.workspace.freeze(attempt_id, key)
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
             archive.writestr(
@@ -78,6 +81,8 @@ class ExportService:
                         **(
                             {"activity": school.planning.get(attempt_id)}
                             if attempt["lesson_id"] == "05-planning"
+                            else {"activity": school.memory.get(attempt_id)}
+                            if attempt["lesson_id"] == "06-memory"
                             else {}
                         ),
                     },
@@ -88,11 +93,11 @@ class ExportService:
             archive.writestr(
                 "lesson.json", json.dumps(school.catalog.public(lesson), ensure_ascii=False, indent=2)
             )
-            for file in snapshot:
-                archive.writestr(
-                    "files/" + file["info"]["id"] + "/" + file["info"]["display_path"].split("/")[-1],
-                    school.workspace.read_path(file["relative"]),
-                )
+            for info in school.workspace.list(attempt_id):
+                file_id = info["id"]
+                _, content = school.workspace.read(attempt_id, file_id, verify=False)
+                filename = info["display_path"].rsplit("/", 1)[-1]
+                archive.writestr(f"files/{file_id}/{filename}", content)
             for submission in submissions:
                 frozen = school.store.get("snapshot", submission["id"])
                 for file in frozen["files"]:
@@ -106,7 +111,6 @@ class ExportService:
         relative = "exports/" + key + ".zip"
         path = school.workspace.safe(relative)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
         value = {
             "id": key,
             "attempt_id": attempt_id,
@@ -115,8 +119,11 @@ class ExportService:
             "sha256": hashlib.sha256(data).hexdigest(),
             "created_at": now(),
         }
-        school.store.put("export", key, value)
-        school.store.put("export-path", key, {"relative": relative})
+        with school.store.atomic():
+            school.store.on_rollback(lambda: path.unlink(missing_ok=True))
+            path.write_bytes(data)
+            school.store.put("export", key, value)
+            school.store.put("export-path", key, {"relative": relative})
         return value
 
     def download(self, export_id):

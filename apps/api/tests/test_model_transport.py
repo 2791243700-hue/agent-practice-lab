@@ -130,7 +130,7 @@ async def test_cancelling_during_connection_backoff_does_not_send_another_reques
 
     task = asyncio.create_task(consume())
     await asyncio.wait_for(started.wait(), 2)
-    await runtime.cancel(request.run_id)
+    task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
     assert len(calls) == 1

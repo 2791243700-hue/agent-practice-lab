@@ -1,5 +1,5 @@
 "use client";
-import { useId, useLayoutEffect, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useState } from "react";
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import { pathId } from "@/lib/api";
 import type {
@@ -16,6 +16,7 @@ import { ConversationReview } from "./conversation-review";
 import { usePracticeDraft } from "@/lib/use-reflection-draft";
 import { BriefReview } from "./brief-review";
 import { PlanningPanel, PlanningSummary } from "./planning-panel";
+import { MemoryPanel, MemorySummary } from "./memory-panel";
 import {
   focusValidationField,
   validationAttributes,
@@ -240,7 +241,11 @@ export function SubmissionFeedback({
                             查看运行事件 #{e.event_seq}
                           </a>
                         ) : "activity" in e ? (
-                          <PlanningSummary state={e.activity.state} />
+                          e.activity.kind === "memory" ? (
+                            <MemorySummary state={e.activity.state} />
+                          ) : (
+                            <PlanningSummary state={e.activity.state} />
+                          )
                         ) : "answers" in e ? (
                           <pre>{JSON.stringify(e.answers, null, 2)}</pre>
                         ) : (
@@ -273,6 +278,9 @@ export function SubmissionPanel({
   onRefresh,
   assessmentProfile,
   onFocusTask,
+  memoryActivity,
+  memoryReload,
+  onMemoryActivityChange,
 }: {
   attempt: Attempt;
   lesson: Lesson;
@@ -289,6 +297,9 @@ export function SubmissionPanel({
   onRefresh?: () => Promise<void>;
   assessmentProfile?: Profile;
   onFocusTask: () => void;
+  memoryActivity: Schema["MemoryActivity"] | null;
+  memoryReload: number;
+  onMemoryActivityChange: (value: Schema["MemoryActivity"] | null) => void;
 }) {
   const action = useAction();
   const form = lesson.answer_form;
@@ -306,9 +317,19 @@ export function SubmissionPanel({
   const session = draft.kind === "course" ? draft.session_date : "";
   const room = draft.kind === "course" ? draft.room : "";
   const learningReflection = draft.learning_reflection;
-  const [activity, setActivity] = useState<Schema["PlanningActivity"] | null>(
-    null,
+  const [planningActivity, setPlanningActivity] = useState<
+    Schema["PlanningActivity"] | null
+  >(null);
+  const updatePlanningActivity = useCallback(
+    (value: Schema["PlanningActivity"] | null) => {
+      setPlanningActivity((current) =>
+        current && value && current.revision > value.revision ? current : value,
+      );
+    },
+    [],
   );
+  const memoryLesson = lesson.id === "06-memory";
+  const activity = memoryLesson ? memoryActivity : planningActivity;
   function setFacts(value: Schema["FactsDraftData"]["facts"]) {
     setDraft((old) => (old.kind === "facts" ? { ...old, facts: value } : old));
   }
@@ -352,13 +373,19 @@ export function SubmissionPanel({
   if (form.kind === "activity_review") {
     check(
       "activity",
-      activity?.state.notifications.length,
-      "请先完成变更后的计划预演。",
+      activity?.kind === "memory"
+        ? activity.ready_to_submit
+        : activity?.state.notifications.length,
+      memoryLesson
+        ? "请先完成记忆练习的三次会话。"
+        : "请先完成变更后的计划预演。",
     );
     check(
       "reflection",
       learningReflection.trim(),
-      "请写一句对教室变更的判断。",
+      memoryLesson
+        ? "请写一句对记忆变化的判断。"
+        : "请写一句对教室变更的判断。",
     );
   }
   if (needsConsent) {
@@ -424,7 +451,7 @@ export function SubmissionPanel({
     facts: "核对事实与来源",
     course: "核对工具与查询结果",
     artifact: "核对授权与保存产物",
-    activity_review: "核对计划并提交",
+    activity_review: memoryLesson ? "核对记忆并提交" : "核对计划并提交",
   };
   const guidance = {
     brief_reflection: "核对两轮对话，选择结果判断并说明一句依据。",
@@ -435,7 +462,9 @@ export function SubmissionPanel({
       "系统会核对真实查询记录、课程编号、日期与教室；口头说已查到不能代替工具结果。",
     artifact:
       "系统会核对拒绝未写入、后续批准、保存结果与产物内容；批准不等于已经保存。",
-    activity_review: "系统会核对两版计划和预演结果。",
+    activity_review: memoryLesson
+      ? "系统会核对批准、会话读取、删除和待办结果。"
+      : "系统会核对两版计划和预演结果。",
   };
   return (
     <section className="panel" id="submit">
@@ -454,13 +483,30 @@ export function SubmissionPanel({
       {form.kind === "activity_review" && (
         <>
           <div tabIndex={-1} {...field("activity")}>
-            <PlanningPanel
-              attemptId={attempt.id}
-              runState={runs.map((run) => `${run.id}:${run.status}`).join(",")}
-              disabled={disabled}
-              onChange={setActivity}
-              onFocusTask={onFocusTask}
-            />
+            {memoryLesson ? (
+              <MemoryPanel
+                attemptId={attempt.id}
+                value={memoryActivity}
+                refreshVersion={memoryReload}
+                runState={runs
+                  .map((run) => `${run.id}:${run.status}`)
+                  .join(",")}
+                disabled={disabled}
+                onChange={onMemoryActivityChange}
+                onFocusTask={onFocusTask}
+              />
+            ) : (
+              <PlanningPanel
+                attemptId={attempt.id}
+                activity={planningActivity}
+                latestCompletedRunId={
+                  runs.findLast((run) => run.status === "completed")?.id
+                }
+                disabled={disabled}
+                onChange={updatePlanningActivity}
+                onFocusTask={onFocusTask}
+              />
+            )}
           </div>
           <label>
             {form.prompt}

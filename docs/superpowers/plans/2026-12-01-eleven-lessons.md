@@ -49,10 +49,10 @@
 - [ ] 验收器 `plan_revised` 对照两版、变更和预演日志。新建 `apps/api/tests/test_activity_planning.py` 和 `tests/e2e/planning.spec.ts`：正确改教室通过；预约前通知、照旧地点通知、复做已完成步骤不能过；另一个实验的 plan ID 不能引用。另测刷新、双标签冲突、草稿恢复、费用未勾、评分超时、Tips 和 ZIP 冻结快照。以这关验证上表共用边界。
 - [ ] 率先让两位初学者从导读走到“教室变更”并提交；若需要开发者告诉他们内部步骤 ID，修改界面或材料后重试，再做 C。
 
-### C · 06 Memory：证明是记住偏好，而非重播聊天
+### C · 06 Memory：在新会话核对已批准的偏好
 
-- [ ] 新增 `content/lessons/06-memory/`、`activities/memory.py`、偏好视图。记忆作用域固定为本实验，工具 `remember_preference` 仅接受结构化长期键值，并须逐次批准；临时格式不允许写入长期表。学生动作 `start_session`、`forget_preference`；删除需明确点击。新会话不携带旧消息，运行冻结本次可见偏好以及读取来源。
-- [ ] `memory_lifecycle` 核对保存→新会话使用→删除→再开不注入。新增 `test_activity_memory.py`：拒绝保存不写入、两个实验不共享、删除后新运行看不到、旧冻结提交不变。用故意乱序的三项待办检查后续确实排序；断言未写入临时排版偏好。浏览器覆盖关闭重开与删除确认。
+- [x] 新增 `content/lessons/06-memory/`、`activities/memory.py` 和记忆练习面板。经批准后保存本实验的排序偏好。学生可开启隔离的新会话，并在核对结果后确认删除。运行冻结当时读取到的偏好及来源。
+- [x] `memory_lifecycle` 核对保存、跨会话使用、删除及再次核对。后端测试覆盖拒绝、实训隔离、冻结成绩与 ZIP，桌面和手机浏览器覆盖刷新续做、删除确认及提交。DeepSeek 已走通三次会话及正式验收。
 
 ### D · 07 API / MCP：接入真实的本地练习服务
 

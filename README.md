@@ -2,7 +2,7 @@
 
 面向零使用经验学习者，通过文字导读和浏览器内实训，学习 Agent 的基本用途、任务设置、资料使用、工具调用与操作授权。
 
-**2026-12-01 更新。** 第五关加入汇报计划、教室变更预演和本地核对提示。每关支持恢复作答，导出 ZIP 可按轮次查看回答和 Tips。前端使用 Next.js 16.4.5。
+**2026-12-02 更新。** 已有六关实训。第六关练习批准长期偏好、跨会话读取和删除后核对。各关支持恢复作答，导出 ZIP 可按轮次查看回答与 Tips。模型连接检查覆盖普通文本与流式工具调用。前端使用 Next.js 16.4.5。
 
 第一关 1.3.0 的必做任务是两轮对话和一句复盘，小变式选做。第二至四关当前为 1.1.0。验收流程见[新手使用说明](docs/user-guide.md)，兼容范围与发布验证见[版本索引](docs/project-status.md)。
 
@@ -38,6 +38,7 @@ npm --prefix apps/web ci
 3. **让 Agent 使用工具**：查看工具输入、执行结果和信息使用过程。
 4. **管理权限并检查成果**：练习拒绝和批准，检查产物并提交。
 5. **让 Agent 拆解复杂任务**：遇到教室变更时调整预约和通知，保留已查到的共同空档。
+6. **让 Agent 拥有记忆能力**：批准保存一条长期偏好，在新会话中核对读取效果并验证删除。
 
 ## 设计文档
 
@@ -46,7 +47,7 @@ npm --prefix apps/web ci
 - [十一关课程设计](docs/superpowers/specs/2026-12-01-eleven-lessons-design.md)
 - [分阶段实施计划](outputs/local-agent-learning-implementation-plan.md)
 - [双人分工与 GitHub 协作](outputs/two-person-github-collaboration-plan.md)
-- [v0.1.0 接口契约与调用规则](contracts/README.md)（43 个 HTTP 操作、127 个 schema、11 类事件）
+- [v0.1.0 接口契约与调用规则](contracts/README.md)（43 个 HTTP 操作、144 个 schema、11 类事件）
 - [机器可读 OpenAPI](contracts/openapi.json)与[生成的 TypeScript 类型](contracts/types.d.ts)
 - [后端安装、启动与前端联调](docs/backend.md)
 - [后端验证报告](docs/runtime-validation.md)
@@ -78,7 +79,7 @@ git switch main
 ```text
 apps/web/        Next.js 前端、同源代理、前端依赖锁文件
 apps/api/        后端与 Agent（已实现）
-content/lessons/ 五关导读、材料和版本化模板
+content/lessons/ 六关导读、材料和版本化模板
 contracts/      HTTP 与事件契约、生成类型和校验工具（当前已有）
 tests/e2e/      浏览器验收
 scripts/        Windows 本地启停

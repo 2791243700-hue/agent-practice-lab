@@ -7,9 +7,6 @@ class DemoRuntime:
     def __init__(self):
         self.usage_by_run = {}
 
-    async def cancel(self, run_id):
-        return None
-
     async def stream(self, request, invoke_tool):
         allowed = {v.name for v in request.allowed_tools}
         step = 0
@@ -35,6 +32,27 @@ class DemoRuntime:
                         {"id": "reserve-room", "depends_on": ["find-time"], "target": room},
                         {"id": "notify-group", "depends_on": ["reserve-room"], "target": room},
                     ]
+                },
+            )
+        if "arrange_memory_todos" in allowed and request.memory:
+            memory = request.memory
+            instruction = request.messages[-1].content
+            long_term = any(word in instruction for word in ("以后", "今后", "长期", "记住", "记得"))
+            ordering = any(word in instruction for word in ("截止", "到期", "排序", "由早到晚"))
+            declines_memory = any(
+                text in instruction
+                for text in ("不要保存", "不保存", "别保存", "不用保存", "不要记", "不用记", "别记")
+            )
+            if "remember_preference" in allowed and long_term and ordering and not declines_memory:
+                await call("remember_preference", {"key": "todo_order", "value": "due_date_asc"})
+            table = "表格" in instruction and not any(
+                text in instruction for text in ("不要用表格", "不用表格", "别用表格", "不要表格")
+            )
+            await call(
+                "arrange_memory_todos",
+                {
+                    "task_ids": memory.sorted_task_ids if memory.remembered else memory.task_ids,
+                    "layout": "table" if table else "list",
                 },
             )
         if "save_todos" in allowed:

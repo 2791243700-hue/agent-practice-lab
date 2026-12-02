@@ -2,7 +2,7 @@
 
 > 四关草稿恢复、学习记录摘要和导出的最新说明见[当前版本索引](project-status.md)。
 
-更新：2026-11-21。现行功能包括正式模型验收、统一实训、第一关复盘与缺失项定位；当前契约为 41 个 HTTP 操作、116 个 schema、11 类 SSE 事件。最新合并版本与分轮验证见[版本索引](project-status.md)，协议以[契约说明](../contracts/README.md)为准。
+更新：2026-12-02。现行实现覆盖六关实训、活动预演、记忆会话和正式模型验收。契约包含 43 个 HTTP 操作、144 个 schema 和 11 类 SSE 事件。协议见[契约说明](../contracts/README.md)，验证记录见[版本索引](project-status.md)。
 
 ## 准备
 
@@ -44,7 +44,7 @@ uv run --project apps/api pytest apps/api/tests -q
 
 课程目录和导读不需要模型 Key。设置页使用 connectProfile → 选择目录模型/必要时 updateProfile → checkConnection；旧 createProfile → setCredential 流程保留兼容。新增 listProfileModels 使用当前内存 Key 请求所选服务商 GET /models，不自动推理。connectProfile 必须有幂等键，官方 DeepSeek/OpenAI 自动定位地址，兼容服务支持自定义地址和显式手动模型。详见[契约](../contracts/README.md)。
 
-检查会发出最多三次模型请求，验证文本、标准工具调用和工具结果继续处理；真实运行要求当前配置检查通过且内存凭据存在，凭据变更会清空检查，没有独立的 generation 字段。模型列表不是工具兼容证明。目录、检查与 Run 共用全局槽；使用中的 profile 不能修改、删除或清除 Key。多个 Key 可独立管理，重启仅保留非敏感元数据；只改名保留检查，改模型/地址/凭据使检查失效。
+检查最多发出三次模型请求，验证普通文本、流式工具调用和收到工具结果后的流式续答。真实运行要求当前配置检查通过且内存凭据存在。目录、检查与 Run 共用全局槽。正在使用的 profile 无法修改、删除或清除 Key。多个 Key 可独立管理，重启仅保留非敏感元数据。只改名保留检查，改模型、地址或凭据使检查失效。
 
 继续实验时用 Attempt.lesson_version 读取课程；按 last_seq 恢复事件。批准卡片显示完整参数；批准后等待 tool.completed，不能提前显示“已保存”。正式通过看 Submission.passed；演示只显示 evaluation_passed。
 
@@ -83,9 +83,11 @@ uv run --project apps/api uvicorn agent_school.main:app_factory --factory --host
 
 第一关 1.1.0 根据公开 ReflectionForm 渲染，GET/PUT reflection-draft 使用独立 revision，正式 ReflectionAnswers 经 POST /submissions 冻结评分；旧 1.0.0 继续 choice。完整字段映射、错误与调用顺序见[复盘接入说明](reflection-assessment-backend-handoff.md)。
 
-草稿保存、正式提交、读取 Tips 都不调用模型。生成 Tips 需主动确认，POST 使用幂等键和已检查的当前配置；按运行缓存，失败手动重试，TIPS_UNCERTAIN 不再次请求。缓存可在清 Key 或重启后读取；编辑复盘不自动重评。服务端可以将匹配的已保存复盘提供给 Tips 模型，但私有评分参数不外发。
+保存草稿、读取 Tips 和演示验收均在本地完成。设有模型验收策略的正式实训先执行客观核对，全部通过且学生已确认额度时，才额外请求一次模型。第五、六关直接显示本地核对提示。其他关卡按需生成 Tips 时使用幂等键、额度确认和已检查的配置，按运行缓存。常规失败可手动重试，TIPS_UNCERTAIN 需先确认状态。服务端可向 Tips 模型提供匹配的已保存复盘，发送范围见契约。
 
-重置请求只传 expected_revision，不接受 profile_id 或 Key；模型选择由前端继续携带，后端内存凭据及检查保留。旧实验 superseded 且只读，旧草稿可读取/导出，新草稿为空。完整后端重启才会清空 Key 并使检查失效。ZIP 的 learning.json 包含 reflection_draft 及冻结提交，不包含模型配置或 Key。
+第六关运行、活动动作及正式提交都使用活动修订号。运行请求使用 `expected_activity_revision`，与页面上当前会话一致。升级时同步更新前端、后端和契约类型。启动事务回滚会取消尚未执行的任务并释放运行槽。授权等待超过限制时，终态错误为 `APPROVAL_EXPIRED`。
+
+重置请求只传 expected_revision，模型选择由前端继续携带，后端内存凭据及检查保留。旧实验变成只读，旧草稿可读取和导出，新草稿为空。完整后端重启会清空 Key 并使检查失效。ZIP 的 learning.json 包含 reflection_draft 及冻结提交。导出直接读取当前工作区文件与正式提交的冻结快照，事务回滚时清除本次 ZIP。
 
 ## 内部结构清理（2026-10-23）
 

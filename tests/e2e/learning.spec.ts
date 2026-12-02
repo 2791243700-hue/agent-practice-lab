@@ -101,7 +101,7 @@ test("无 Key 阅读已发布课程、首页与移动布局", async ({ page }) =
   await expect(
     page.getByRole("heading", { name: "第一次使用 Agent，从这里开始。" }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "阅读导读" })).toHaveCount(5);
+  await expect(page.getByRole("link", { name: "阅读导读" })).toHaveCount(6);
   await screenshot(page, "01-courses");
   for (const id of [
     "01-task",
@@ -109,6 +109,7 @@ test("无 Key 阅读已发布课程、首页与移动布局", async ({ page }) =
     "03-tools",
     "04-permission",
     "05-planning",
+    "06-memory",
   ]) {
     await page.goto(`/lessons/${id}`);
     await expect(page.getByText("本关学什么", { exact: true })).toBeVisible();
@@ -119,7 +120,7 @@ test("无 Key 阅读已发布课程、首页与移动布局", async ({ page }) =
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "阅读导读" })).toHaveCount(5);
+  await expect(page.getByRole("link", { name: "阅读导读" })).toHaveCount(6);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

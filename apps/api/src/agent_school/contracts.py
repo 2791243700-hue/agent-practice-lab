@@ -47,6 +47,13 @@ class ModelAccess(Value):
     api_key: SecretStr
 
 
+class MemoryRuntime(Value):
+    session: Literal[1, 2, 3]
+    remembered: bool
+    task_ids: list[str]
+    sorted_task_ids: list[str]
+
+
 class RuntimeRequest(Value):
     run_id: str
     attempt_id: str
@@ -56,6 +63,7 @@ class RuntimeRequest(Value):
     model: ModelAccess | None = None
     mode: Literal["live", "demo"] = "live"
     planning_room_changed: bool = False
+    memory: MemoryRuntime | None = None
 
 
 class RuntimeEvent(Value):
@@ -68,7 +76,6 @@ InvokeTool = Callable[[ToolCall], Awaitable[ToolResult]]
 
 class AgentRuntime(Protocol):
     def stream(self, request: RuntimeRequest, invoke_tool: InvokeTool) -> AsyncIterator[RuntimeEvent]: ...
-    async def cancel(self, run_id: str) -> None: ...
 
 
 class IdentityProvider(Protocol):

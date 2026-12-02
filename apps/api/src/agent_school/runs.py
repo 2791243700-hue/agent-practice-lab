@@ -1,7 +1,8 @@
 import asyncio
 from dataclasses import dataclass
 
-from agent_school.contracts import ChatMessage, RuntimeRequest, ToolSpec
+from agent_school.activities.memory import read_tasks
+from agent_school.contracts import ChatMessage, MemoryRuntime, RuntimeRequest, ToolSpec
 from agent_school.errors import AppError, error_body, new_id, revision
 from agent_school.events import TERMINAL
 from agent_school.runtime.agentscope_runtime import AgentScopeRuntime, RuntimeFailure
@@ -60,6 +61,10 @@ class RunService:
                 self.finish(run["id"], "interrupted", {"reason": "process_restart"})
 
     def create(self, body):
+        with self.store.atomic():
+            return self._create(body)
+
+    def _create(self, body):
         school = self.school
         attempt = school.attempt(body["attempt_id"], True)
         revision(attempt, body["expected_attempt_revision"])
@@ -67,6 +72,12 @@ class RunService:
             raise AppError("ATTEMPT_BUSY", "正在重置，请稍后重试。", 409, True)
         if school.slot is not None:
             raise AppError("RUN_BUSY", "已有运行或连接检查正在进行。", 409, True)
+        memory = None
+        if attempt["lesson_id"] == "06-memory":
+            expected = body.get("expected_activity_revision")
+            if expected is None:
+                raise AppError(message="发送前请加载第 06 关的当前会话。")
+            memory = school.memory.snapshot(attempt["id"], expected)
         access = None
         profile = None
         if attempt["mode"] == "live":
@@ -91,6 +102,7 @@ class RunService:
                 "profile_id": body["profile_id"],
                 "profile_revision": profile["revision"] if profile else None,
                 "model": profile["model"] if profile else None,
+                **({"memory": memory} if memory else {}),
             },
             "pending_approval": None,
             "usage": EMPTY_USAGE.copy(),
@@ -99,6 +111,7 @@ class RunService:
             "started_at": None,
             "ended_at": None,
         }
+        self.store.on_rollback(lambda: self.rollback_create(run["id"]))
         school.slot = run["id"]
         school.busy_profile = body["profile_id"]
         self.store.put("run", run["id"], run)
@@ -107,7 +120,8 @@ class RunService:
             progress="in_progress" if attempt["progress"] != "completed" else "completed",
         )
         self.store.put("attempt", attempt["id"], attempt)
-        history = school.store.get("history", attempt["id"], missing_ok=True) or []
+        history_key = self.history_key(attempt["id"], memory["session"] if memory else None)
+        history = school.store.get("history", history_key, missing_ok=True) or []
         messages = [ChatMessage(**v) for v in history]
         messages.append(ChatMessage(role="user", content=run["input_text"]))
         specs = []
@@ -117,8 +131,14 @@ class RunService:
             "lookup_course": "LookupCourseCall",
             "save_todos": "SaveTodosCall",
             "propose_plan": "ProposePlanCall",
+            "remember_preference": "RememberPreferenceCall",
+            "arrange_memory_todos": "ArrangeMemoryTodosCall",
         }
         for name in lesson["manifest"]["allowed_tools"]:
+            if name == "remember_preference" and (
+                not memory or memory["session"] != 1 or memory["preference"] is not None
+            ):
+                continue
             specs.append(
                 ToolSpec(
                     name=name,
@@ -129,9 +149,11 @@ class RunService:
                         "save_todos": "保存带任务 ID、日期和材料来源的待办，需要用户逐次批准",
                         "propose_plan": "提交汇报计划。步骤为 find-time、reserve-room、notify-group；"
                         "查时段的 target 是 shared-slot，预约和通知使用当前教室编号。",
+                        "remember_preference": "仅当学生明确要求长期按截止日期排序时请求保存此偏好；需要学生批准。",
+                        "arrange_memory_todos": "按实际采用的顺序提交三项待办和排版，用于核对本轮结果。",
                     }[name],
                     input_schema=school.contracts.schema(mapping[name])["properties"]["arguments"],
-                    approval_required=name == "save_todos",
+                    approval_required=name in ("save_todos", "remember_preference"),
                 )
             )
         platform = (
@@ -139,7 +161,7 @@ class RunService:
             "主回答只给简洁、完整的任务结果；需要澄清缺失信息时简短询问。"
             "不要主动附加学习评语、目标差距分析、两次指令对比或下一步教学建议，"
             "这些由独立的 Tips 功能按需提供。学生明确请求的任务内容仍应完整回答。"
-            "当前课题：\n" + lesson["task"]
+            "当前课题：\n" + (lesson["task"] if not memory else "整理本轮练习待办。")
         )
         if lesson["manifest"]["id"] == "01-task" and not lesson["manifest"]["allowed_tools"]:
             platform += (
@@ -166,6 +188,28 @@ class RunService:
                 )
             else:
                 platform += "\n先为 A301 提交初版计划。查时段不依赖其他步骤，预约依赖查时段，通知依赖预约。"
+        memory_runtime = None
+        if memory:
+            tasks = read_tasks(lesson)
+            preference = memory["preference"]
+            memory_runtime = MemoryRuntime(
+                session=memory["session"],
+                remembered=preference is not None,
+                task_ids=[item["task_id"] for item in tasks],
+                sorted_task_ids=[
+                    item["task_id"] for item in sorted(tasks, key=lambda item: item["due_date"])
+                ],
+            )
+            platform += (
+                "\n本轮待办（依原顺序）：\n"
+                + "\n".join(f"{item['task_id']}：{item['title']}，{item['due_date']}" for item in tasks)
+                + "\n使用 arrange_memory_todos 记录实际顺序和排版，回答使用中文事项名和日期。"
+                "只有用户在本次会话明确要求使用表格时才使用表格，否则用列表。"
+            )
+            if preference:
+                platform += "\n本轮读取到已批准的长期偏好：待办按截止日期由早到晚排序。"
+            else:
+                platform += "\n本轮没有读取到长期偏好。用户未指定排序时，按材料原顺序整理。"
         settings = {
             **attempt["settings"],
             "system_instruction": platform + "\n学生设置：\n" + attempt["settings"]["system_instruction"],
@@ -179,11 +223,27 @@ class RunService:
             model=access,
             mode=attempt["mode"],
             planning_room_changed=planning_room_changed,
+            memory=memory_runtime,
         )
         context = RunContext(run["id"], attempt, school.config.execution_timeout)
         self.contexts[run["id"]] = context
         context.task = asyncio.create_task(self.execute(context, request))
         return run
+
+    def release(self, run_id):
+        context = self.contexts.pop(run_id, None)
+        if self.school.slot == run_id:
+            self.school.slot = self.school.busy_profile = None
+        return context
+
+    def rollback_create(self, run_id):
+        context = self.release(run_id)
+        if context and context.task:
+            context.task.cancel()
+
+    @staticmethod
+    def history_key(attempt_id, memory_session):
+        return attempt_id if memory_session is None else f"{attempt_id}~memory-{memory_session}"
 
     def finish(self, run_id, status, payload=None, usage=None):
         with self.store.atomic():
@@ -201,6 +261,8 @@ class RunService:
             attempt = self.school.attempt(run["attempt_id"])
             if attempt["lesson_id"] == "05-planning":
                 self.school.planning.finish_run(run)
+            elif attempt["lesson_id"] == "06-memory":
+                self.school.memory.finish_run(run)
             data = {"status": status, "usage": run["usage"], **(payload or {})}
             self.school.events.append(run_id, "run." + status, data)
             if attempt["active_run_id"] == run_id:
@@ -210,15 +272,15 @@ class RunService:
 
     async def execute(self, context, request):
         runtime = self.demo if request.mode == "demo" else self.runtime
-        with self.store.atomic():
-            run = self.store.get("run", context.run_id)
-            run.update(status="running", started_at=now())
-            self.store.put("run", run["id"], run)
-            self.school.events.append(run["id"], "run.started", {"status": "running"})
-        context.resume()
         history = []
         buffers = {}
         try:
+            with self.store.atomic():
+                run = self.store.get("run", context.run_id)
+                run.update(status="running", started_at=now())
+                self.store.put("run", run["id"], run)
+                self.school.events.append(run["id"], "run.started", {"status": "running"})
+            context.resume()
             async for event in runtime.stream(
                 request, lambda call: self.school.gateway.invoke(context, call)
             ):
@@ -251,10 +313,13 @@ class RunService:
                 raise asyncio.CancelledError
             usage = runtime.usage_by_run.pop(context.run_id, EMPTY_USAGE.copy())
             self.finish(context.run_id, "completed", usage=usage)
-            previous = self.store.get("history", request.attempt_id, missing_ok=True) or []
+            history_key = self.history_key(
+                request.attempt_id, request.memory.session if request.memory else None
+            )
+            previous = self.store.get("history", history_key, missing_ok=True) or []
             self.store.put(
                 "history",
-                request.attempt_id,
+                history_key,
                 previous
                 + [
                     {"role": "user", "content": self.school.credentials.redact(request.messages[-1].content)},
@@ -287,6 +352,7 @@ class RunService:
                             "MODEL_TIMEOUT": "等待模型服务超时，本轮未完成。请稍后手动重新发送任务。",
                             "MODEL_AUTH_FAILED": "模型服务未接受 API Key，请在模型设置中检查凭据。",
                             "MODEL_UNAVAILABLE": "模型服务连接失败，本轮未完成。请检查网络后手动重新发送任务。",
+                            "APPROVAL_EXPIRED": "授权等待超时，本轮未完成。请重新发送任务，并在有效时间内处理授权。",
                         }.get(code, "任务未完成，请查看工具记录或检查模型连接。"),
                     )
                 },
@@ -294,10 +360,7 @@ class RunService:
             )
         finally:
             context.pause()
-            self.contexts.pop(context.run_id, None)
-            if self.school.slot == context.run_id:
-                self.school.slot = None
-                self.school.busy_profile = None
+            self.release(context.run_id)
 
     def cancel(self, run_id, reason="user"):
         run = self.store.get("run", run_id)
@@ -307,9 +370,7 @@ class RunService:
             context.task.cancel()
             if run["status"] == "queued":
                 run = self.finish(run_id, "cancelled", {"reason": reason})
-                self.contexts.pop(run_id, None)
-                if self.school.slot == run_id:
-                    self.school.slot = self.school.busy_profile = None
+                self.release(run_id)
         return run
 
     async def prepare_reset(self, attempt_id, body):

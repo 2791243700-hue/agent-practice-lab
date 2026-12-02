@@ -27,6 +27,7 @@ class ToolGateway:
         school.events.append(run["id"], "tool.requested", {"call": call.model_dump()})
         data = {}
         status = "ok"
+        remember_approved = False
         try:
             if call.name == "list_materials":
                 data = {
@@ -75,18 +76,30 @@ class ToolGateway:
                             "after_hashes": after,
                         },
                     )
+            elif call.name == "remember_preference":
+                school.memory.check_save(run["attempt_id"])
+                remember_approved = await school.approvals.request(context, call)
+                if context.cancel_reason:
+                    raise RuntimeFailure("TOOL_ERROR")
+                if not remember_approved:
+                    status = "denied"
+                    data = {"message": "用户拒绝保存，长期偏好未写入。"}
         except AppError as exc:
             if exc.code == "APPROVAL_EXPIRED":
                 raise
             status = "error"
             data = {"code": "TOOL_ERROR", "message": "工具操作失败，请检查材料、参数或文件状态。"}
         with school.store.atomic():
-            if call.name == "propose_plan":
-                try:
+            try:
+                if call.name == "propose_plan":
                     data = school.planning.propose(context.attempt["id"], run["id"], call.arguments["steps"])
-                except AppError as exc:
-                    status = "error"
-                    data = {"code": "TOOL_ERROR", "message": exc.body["error"]["message"]}
+                elif remember_approved:
+                    data = school.memory.remember(run)
+                elif call.name == "arrange_memory_todos":
+                    data = school.memory.arrange(run, lesson, call.arguments)
+            except AppError as exc:
+                status = "error"
+                data = {"code": "TOOL_ERROR", "message": exc.body["error"]["message"]}
             result = ToolResult(
                 call_id=call.id, name=call.name, status=status, data=school.credentials.redact(data)
             )

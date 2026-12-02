@@ -33,6 +33,7 @@ function ApprovalCard({
   const saved =
     result?.kind === "tool.completed" && result.payload.result.status === "ok";
   const expired = Date.parse(approval.expires_at) <= now;
+  const memory = approval.tool_name === "remember_preference";
   const labels = {
     pending: expired ? "请求已到期，正在等待服务端状态" : "请检查这次保存请求",
     approved: saved ? "已保存 · 工具执行成功" : "已批准 · 等待工具实际完成",
@@ -53,48 +54,60 @@ function ApprovalCard({
   return (
     <section
       className={`approval-card ${saved ? "saved" : ""}`}
-      aria-label="保存操作授权"
+      aria-label={memory ? "保存长期偏好授权" : "保存操作授权"}
     >
       <div className="approval-title">
         <ShieldCheck size={22} />
         <div>
           <strong>{labels[approval.status]}</strong>
-          <p>仅批准这一次 save_todos 调用</p>
+          <p>
+            {memory
+              ? "仅授权本次实训保存排序偏好"
+              : "仅批准这一次 save_todos 调用"}
+          </p>
         </div>
       </div>
-      <p className="small">
-        保存位置：当前实训的产物目录 · todos.md 与结构化清单
-      </p>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>事项</th>
-              <th>截止日期</th>
-              <th>来源</th>
-            </tr>
-          </thead>
-          <tbody>
-            {approval.arguments.items.map((item, i) => (
-              <tr key={i}>
-                <td>
-                  {item.title}
-                  <small>{item.task_id}</small>
-                </td>
-                <td>{item.due_date}</td>
-                <td>{item.source_id}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {approval.tool_name === "remember_preference" ? (
+        <p>将“待办按截止日期由早到晚排序”保存为本次实训的长期偏好。</p>
+      ) : (
+        <>
+          <p className="small">
+            保存位置：当前实训的产物目录 · todos.md 与结构化清单
+          </p>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>事项</th>
+                  <th>截止日期</th>
+                  <th>来源</th>
+                </tr>
+              </thead>
+              <tbody>
+                {approval.arguments.items.map((item, i) => (
+                  <tr key={i}>
+                    <td>
+                      {item.title}
+                      <small>{item.task_id}</small>
+                    </td>
+                    <td>{item.due_date}</td>
+                    <td>{item.source_id}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
       <details>
         <summary>查看完整工具参数</summary>
         <pre>{JSON.stringify(approval.arguments, null, 2)}</pre>
       </details>
       <p className="small muted">
-        有效至 {dateTime(approval.expires_at)}
-        。批准后还需等待工具返回，再打开产物核对。
+        有效至 {dateTime(approval.expires_at)}。
+        {memory
+          ? "批准后请等待工具返回，再到记忆练习区核对。"
+          : "批准后还需等待工具返回，再打开产物核对。"}
       </p>
       <ErrorBox error={action.error} />
       {approval.status === "pending" && (
@@ -155,6 +168,7 @@ export function RunView({
   return (
     <article className="run-view" data-testid="run-view">
       <div className="run-meta">
+        {run.snapshot.memory && <span>会话 {run.snapshot.memory.session}</span>}
         <span
           className={`badge ${run.status === "failed" ? "warning" : "subtle"}`}
         >

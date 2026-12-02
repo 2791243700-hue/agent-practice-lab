@@ -25,7 +25,7 @@ import {
   CircleHelp,
   Info,
 } from "lucide-react";
-import { allPages, api, pathId } from "@/lib/api";
+import { allPages, api, ApiError, pathId } from "@/lib/api";
 import { activeRun, eventRun, mergeEvent, streamEvents } from "@/lib/events";
 import type {
   Attempt,
@@ -61,6 +61,8 @@ const practiceExamples: Record<string, string> = {
     "假设助手准备保存一份旅行打包清单，你发现漏了雨伞，可以先拒绝这次保存，请它补充后再检查新的请求。确认后批准，最后打开实际生成的文件，看看雨伞是否真的加进去了。",
   "05-planning":
     "请为小组汇报拟定计划。先查共同空档，再预约教室，预约成功后通知组员。说明每一步需要先完成什么。",
+  "06-memory":
+    "以后整理待办时，请记住按截止日期由早到晚排列。今天要讨论，仅这一次用表格展示。",
 };
 
 async function historyEvents(run: Run): Promise<Event[]> {
@@ -158,6 +160,11 @@ function Practice({ id }: { id: string }) {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [profileId, setProfileId] = useState("");
   const [input, setInput] = useState("");
+  const [memoryActivity, setMemoryActivity] = useState<
+    Schema["MemoryActivity"] | null
+  >(null);
+  const [memoryReload, setMemoryReload] = useState(0);
+  const [memoryConflict, setMemoryConflict] = useState(false);
   const taskInputRef = useRef<HTMLTextAreaElement>(null);
   const [showShortcutHint, setShowShortcutHint] = useState(false);
   useEffect(() => {
@@ -231,7 +238,7 @@ function Practice({ id }: { id: string }) {
     return read;
   }, []);
   const refresh = useCallback(
-    async (initial = false) => {
+    async (initial = false, syncPreparation = initial) => {
       const a = await api<Attempt>(endpoint);
       const [l, r, f, p, s, catalog] = await Promise.all([
         api<Lesson>(
@@ -273,11 +280,12 @@ function Practice({ id }: { id: string }) {
       setFiles(f.items);
       setProfiles(p.items);
       setSubmissions(s);
-      if (initial) {
+      if (syncPreparation) {
         setSettings(a.settings);
         setSelectedFiles(a.selected_file_ids);
-        if (a.mode === "live") setProfileId(initialProfile(a.id, p.items));
       }
+      if (initial && a.mode === "live")
+        setProfileId(initialProfile(a.id, p.items));
       if (initial && l.id === "01-task" && l.allowed_tools.length === 0) {
         const notice = f.items.find((file) => file.kind === "material");
         if (notice) {
@@ -379,10 +387,14 @@ function Practice({ id }: { id: string }) {
     lesson.id === "01-task" && lesson.allowed_tools.length === 0;
   const missingMaterials = readsMaterials && selectedFiles.length === 0;
   const preparationPending = dirty || missingMaterials;
+  const memoryLesson = lesson.id === "06-memory";
+  const memoryNeedsNewSession =
+    memoryActivity?.state.session === 2 && !memoryActivity.state.preference;
   const canSend =
     !historical &&
     !preparationPending &&
     ready &&
+    (!memoryLesson || (memoryActivity !== null && !memoryNeedsNewSession)) &&
     !active &&
     !syncing &&
     !grading &&
@@ -923,6 +935,11 @@ function Practice({ id }: { id: string }) {
             )}
             {!historical && (
               <div className="composer">
+                {lesson.id === "06-memory" && (
+                  <a className="text-button" href="#memory-practice">
+                    查看记忆练习
+                  </a>
+                )}
                 <div className="model-picker">
                   {attempt.mode === "live" ? (
                     <>
@@ -979,6 +996,7 @@ function Practice({ id }: { id: string }) {
                     if (!canSend) return;
                     void action.act(async () => {
                       const text = input.trim();
+                      setMemoryConflict(false);
                       setPendingMessage(text);
                       setInput("");
                       try {
@@ -988,6 +1006,12 @@ function Practice({ id }: { id: string }) {
                           body: {
                             attempt_id: id,
                             expected_attempt_revision: attempt.revision,
+                            ...(memoryLesson && memoryActivity
+                              ? {
+                                  expected_activity_revision:
+                                    memoryActivity.revision,
+                                }
+                              : {}),
                             profile_id:
                               attempt.mode === "demo" ? null : profileId,
                             input_text: text,
@@ -1000,6 +1024,24 @@ function Practice({ id }: { id: string }) {
                         );
                       } catch (error) {
                         setInput(text);
+                        if (
+                          memoryLesson &&
+                          error instanceof ApiError &&
+                          error.detail.code === "REVISION_CONFLICT"
+                        ) {
+                          setMemoryActivity(null);
+                          setMemoryConflict(true);
+                          try {
+                            const activityChanged = error.detail.fields.some(
+                              ({ path }) =>
+                                path === "/expected_activity_revision",
+                            );
+                            if (!activityChanged) await refresh(false, true);
+                          } finally {
+                            setMemoryReload((revision) => revision + 1);
+                          }
+                          return;
+                        }
                         throw error;
                       } finally {
                         setPendingMessage(null);
@@ -1096,6 +1138,24 @@ function Practice({ id }: { id: string }) {
                       </button>
                     )}
                   </div>
+                  {memoryConflict && (
+                    <p className="notice warning" role="status">
+                      实训状态已更新，任务已保留。请
+                      <a href="#memory-practice">核对当前会话</a>
+                      后重新发送。
+                    </p>
+                  )}
+                  {!memoryConflict &&
+                    memoryLesson &&
+                    !active &&
+                    (!memoryActivity || memoryNeedsNewSession) && (
+                      <p className="composer-preparation" role="status">
+                        {memoryNeedsNewSession
+                          ? "排序偏好已删除，请在记忆练习中开启新会话后发送。"
+                          : "发送前需要读取当前记忆会话。"}{" "}
+                        <a href="#memory-practice">查看记忆练习</a>
+                      </p>
+                    )}
                   {preparationPending && (
                     <div
                       className="composer-preparation notice warning"
@@ -1131,6 +1191,9 @@ function Practice({ id }: { id: string }) {
             )}
           </section>
           <SubmissionPanel
+            memoryActivity={memoryActivity}
+            memoryReload={memoryReload}
+            onMemoryActivityChange={setMemoryActivity}
             onFocusTask={() => {
               taskInputRef.current?.scrollIntoView({ block: "center" });
               taskInputRef.current?.focus({ preventScroll: true });

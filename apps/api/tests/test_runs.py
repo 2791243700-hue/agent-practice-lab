@@ -70,18 +70,21 @@ def wait_run(
     raise AssertionError("Run did not reach expected state: " + str(value))
 
 
+def run_body(attempt, text="请完成任务。", profile_id=None):
+    return {
+        "attempt_id": attempt["id"],
+        "expected_attempt_revision": attempt["revision"],
+        "profile_id": profile_id,
+        "input_text": text,
+    }
+
+
 def start(client, attempt, text="请完成任务。", key="start-run-key", profile_id=None):
-    response = post(
-        client,
-        "/runs",
-        {
-            "attempt_id": attempt["id"],
-            "expected_attempt_revision": attempt["revision"],
-            "profile_id": profile_id,
-            "input_text": text,
-        },
-        key,
-    )
+    body = run_body(attempt, text, profile_id)
+    if attempt["lesson_id"] == "06-memory":
+        activity = client.get(f"/api/v1/attempts/{attempt['id']}/activity").json()
+        body["expected_activity_revision"] = activity["revision"]
+    response = post(client, "/runs", body, key)
     assert response.status_code == 202, response.text
     return response.json()
 
@@ -105,6 +108,32 @@ def test_demo_run_idempotency_snapshots_and_event_replay(client):
     )
     assert client.get("/api/v1/runs/" + first["id"] + "/events?after_seq=9999").status_code == 400
     assert len(client.get("/api/v1/attempts/" + attempt["id"] + "/runs").json()["items"]) == 1
+
+
+def test_run_creation_rollback_releases_slot_and_allows_retry(client, monkeypatch):
+    school = client.app.state.school
+    attempt = create_attempt(client)
+    original_put = school.store.put
+    fail_once = True
+
+    def put(kind, key, value, *args, **kwargs):
+        nonlocal fail_once
+        if kind == "idempotency" and fail_once:
+            fail_once = False
+            raise OSError("idempotency write failed")
+        return original_put(kind, key, value, *args, **kwargs)
+
+    monkeypatch.setattr(school.store, "put", put)
+    body = run_body(attempt)
+    assert post(client, "/runs", body, "retry-rolled-back-run").status_code == 500
+    assert school.slot is None
+    assert school.busy_profile is None
+    assert school.runs.contexts == {}
+    assert school.store.list("run") == []
+    assert school.attempt(attempt["id"])["active_run_id"] is None
+    retry = post(client, "/runs", body, "retry-rolled-back-run")
+    assert retry.status_code == 202, retry.text
+    assert wait_run(client, retry.json()["id"])["status"] == "completed"
 
 
 def test_global_busy_and_reset_cancel_waiting_approval(client):

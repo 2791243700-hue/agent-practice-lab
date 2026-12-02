@@ -54,219 +54,12 @@
   },
   "$defs": {
     "Approval": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
-        },
-        "run_id": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
-        },
-        "call_id": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
-        },
-        "tool_name": {
-          "type": "string",
-          "const": "save_todos"
-        },
-        "arguments": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "items": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/TodoItem"
-              },
-              "maxItems": 20,
-              "minItems": 1
-            }
-          },
-          "required": [
-            "items"
-          ]
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "pending",
-            "approved",
-            "denied",
-            "expired",
-            "cancelled"
-          ]
-        },
-        "decision": {
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "approve",
-                "deny"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "created_at": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "expires_at": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "decided_at": {
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "date-time"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "id",
-        "run_id",
-        "call_id",
-        "tool_name",
-        "arguments",
-        "status",
-        "decision",
-        "created_at",
-        "expires_at",
-        "decided_at"
-      ],
-      "allOf": [
+      "oneOf": [
         {
-          "if": {
-            "properties": {
-              "status": {
-                "type": "string",
-                "const": "pending"
-              }
-            },
-            "required": [
-              "status"
-            ]
-          },
-          "then": {
-            "properties": {
-              "decision": {
-                "type": "null"
-              },
-              "decided_at": {
-                "type": "null"
-              }
-            }
-          }
+          "$ref": "#/$defs/SaveTodosApproval"
         },
         {
-          "if": {
-            "properties": {
-              "status": {
-                "type": "string",
-                "const": "approved"
-              }
-            },
-            "required": [
-              "status"
-            ]
-          },
-          "then": {
-            "properties": {
-              "decision": {
-                "type": "string",
-                "const": "approve"
-              },
-              "decided_at": {
-                "type": "string",
-                "format": "date-time"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "status": {
-                "type": "string",
-                "const": "denied"
-              }
-            },
-            "required": [
-              "status"
-            ]
-          },
-          "then": {
-            "properties": {
-              "decision": {
-                "type": "string",
-                "const": "deny"
-              },
-              "decided_at": {
-                "type": "string",
-                "format": "date-time"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "status": {
-                "type": "string",
-                "const": "expired"
-              }
-            },
-            "required": [
-              "status"
-            ]
-          },
-          "then": {
-            "properties": {
-              "decision": {
-                "type": "null"
-              },
-              "decided_at": {
-                "type": "string",
-                "format": "date-time"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "status": {
-                "type": "string",
-                "const": "cancelled"
-              }
-            },
-            "required": [
-              "status"
-            ]
-          },
-          "then": {
-            "properties": {
-              "decision": {
-                "type": "null"
-              },
-              "decided_at": {
-                "type": "string",
-                "format": "date-time"
-              }
-            }
-          }
+          "$ref": "#/$defs/RememberPreferenceApproval"
         }
       ]
     },
@@ -548,7 +341,9 @@
             "read_material",
             "lookup_course",
             "save_todos",
-            "propose_plan"
+            "propose_plan",
+            "remember_preference",
+            "arrange_memory_todos"
           ]
         },
         "status": {
@@ -1519,6 +1314,12 @@
         },
         {
           "$ref": "#/$defs/ProposePlanCall"
+        },
+        {
+          "$ref": "#/$defs/RememberPreferenceCall"
+        },
+        {
+          "$ref": "#/$defs/ArrangeMemoryTodosCall"
         }
       ],
       "discriminator": {
@@ -1528,7 +1329,9 @@
           "read_material": "#/$defs/ReadMaterialCall",
           "lookup_course": "#/$defs/LookupCourseCall",
           "save_todos": "#/$defs/SaveTodosCall",
-          "propose_plan": "#/$defs/ProposePlanCall"
+          "propose_plan": "#/$defs/ProposePlanCall",
+          "remember_preference": "#/$defs/RememberPreferenceCall",
+          "arrange_memory_todos": "#/$defs/ArrangeMemoryTodosCall"
         }
       }
     },
@@ -1674,6 +1477,15 @@
         },
         {
           "$ref": "#/$defs/ProposePlanResult"
+        },
+        {
+          "$ref": "#/$defs/RememberPreferenceResult"
+        },
+        {
+          "$ref": "#/$defs/ArrangeMemoryTodosResult"
+        },
+        {
+          "$ref": "#/$defs/DeniedMemoryResult"
         }
       ]
     },
@@ -1838,6 +1650,682 @@
         "id",
         "depends_on",
         "target"
+      ]
+    },
+    "SaveTodosApproval": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "call_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "tool_name": {
+          "type": "string",
+          "const": "save_todos"
+        },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TodoItem"
+              },
+              "maxItems": 20,
+              "minItems": 1
+            }
+          },
+          "required": [
+            "items"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "denied",
+            "expired",
+            "cancelled"
+          ]
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "approve",
+                "deny"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "decided_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "run_id",
+        "call_id",
+        "tool_name",
+        "arguments",
+        "status",
+        "decision",
+        "created_at",
+        "expires_at",
+        "decided_at"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "pending"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "type": "null"
+              },
+              "decided_at": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "approved"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "type": "string",
+                "const": "approve"
+              },
+              "decided_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "denied"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "type": "string",
+                "const": "deny"
+              },
+              "decided_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "expired"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "type": "null"
+              },
+              "decided_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "cancelled"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "type": "null"
+              },
+              "decided_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "RememberPreferenceApproval": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "call_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "tool_name": {
+          "type": "string",
+          "const": "remember_preference"
+        },
+        "arguments": {
+          "$ref": "#/$defs/MemoryPreferenceArguments"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "denied",
+            "expired",
+            "cancelled"
+          ]
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "approve",
+                "deny"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "decided_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "run_id",
+        "call_id",
+        "tool_name",
+        "arguments",
+        "status",
+        "decision",
+        "created_at",
+        "expires_at",
+        "decided_at"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "pending"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "type": "null"
+              },
+              "decided_at": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "approved"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "type": "string",
+                "const": "approve"
+              },
+              "decided_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "denied"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "type": "string",
+                "const": "deny"
+              },
+              "decided_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "expired"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "type": "null"
+              },
+              "decided_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "cancelled"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "type": "null"
+              },
+              "decided_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "RememberPreferenceCall": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "name": {
+          "type": "string",
+          "const": "remember_preference"
+        },
+        "arguments": {
+          "$ref": "#/$defs/MemoryPreferenceArguments"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "arguments"
+      ]
+    },
+    "ArrangeMemoryTodosCall": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "name": {
+          "type": "string",
+          "const": "arrange_memory_todos"
+        },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "task_ids": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              "uniqueItems": true
+            },
+            "layout": {
+              "type": "string",
+              "enum": [
+                "list",
+                "table"
+              ]
+            }
+          },
+          "required": [
+            "task_ids",
+            "layout"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "arguments"
+      ]
+    },
+    "RememberPreferenceResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "call_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "name": {
+          "type": "string",
+          "const": "remember_preference"
+        },
+        "status": {
+          "type": "string",
+          "const": "ok"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "preference": {
+              "$ref": "#/$defs/MemoryPreference"
+            }
+          },
+          "required": [
+            "preference"
+          ]
+        }
+      },
+      "required": [
+        "call_id",
+        "name",
+        "status",
+        "data"
+      ]
+    },
+    "ArrangeMemoryTodosResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "call_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "name": {
+          "type": "string",
+          "const": "arrange_memory_todos"
+        },
+        "status": {
+          "type": "string",
+          "const": "ok"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "layout": {
+              "type": "string",
+              "enum": [
+                "list",
+                "table"
+              ]
+            },
+            "rows": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "$ref": "#/$defs/MemoryTodoRow"
+              }
+            }
+          },
+          "required": [
+            "layout",
+            "rows"
+          ]
+        }
+      },
+      "required": [
+        "call_id",
+        "name",
+        "status",
+        "data"
+      ]
+    },
+    "DeniedMemoryResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "call_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "name": {
+          "type": "string",
+          "const": "remember_preference"
+        },
+        "status": {
+          "type": "string",
+          "const": "denied"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          },
+          "required": [
+            "message"
+          ]
+        }
+      },
+      "required": [
+        "call_id",
+        "name",
+        "status",
+        "data"
+      ]
+    },
+    "MemoryPreferenceArguments": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "const": "todo_order"
+        },
+        "value": {
+          "type": "string",
+          "const": "due_date_asc"
+        }
+      },
+      "required": [
+        "key",
+        "value"
+      ]
+    },
+    "MemoryPreference": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "const": "todo_order"
+        },
+        "value": {
+          "type": "string",
+          "const": "due_date_asc"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        }
+      },
+      "required": [
+        "key",
+        "value",
+        "run_id"
+      ]
+    },
+    "MemoryTodoRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "task_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "due_date": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "required": [
+        "task_id",
+        "title",
+        "due_date"
       ]
     }
   }

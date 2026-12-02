@@ -103,9 +103,11 @@ class PlanningActivity:
             plan = current["state"]["revised"] or current["state"]["original"]
             if plan and self.store.get("run", plan["run_id"])["status"] != "completed":
                 raise AppError(message="请先用一轮完整的 Agent 回答提出计划。")
-            transition = {"advance_plan": advance_plan, "reveal_room_change": reveal_room_change}[
+            transition = {"advance_plan": advance_plan, "reveal_room_change": reveal_room_change}.get(
                 body["action"]["kind"]
-            ]
+            )
+            if transition is None:
+                raise AppError(message="请选择本关的计划操作。")
             value = self.view(transition({**current["state"], "revision": current["revision"]}))
             return self.store.put("planning", attempt_id, value)
 

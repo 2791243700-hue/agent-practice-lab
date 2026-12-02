@@ -106,7 +106,9 @@
           "read_material",
           "lookup_course",
           "save_todos",
-          "propose_plan"
+          "propose_plan",
+          "remember_preference",
+          "arrange_memory_todos"
         ]
       },
       "maxItems": 4,
@@ -580,6 +582,41 @@
               "evaluator": {
                 "type": "string",
                 "const": "plan_revised"
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            },
+            "required": [
+              "id",
+              "required",
+              "message",
+              "evaluator",
+              "params"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "evaluator": {
+                "type": "string",
+                "const": "memory_lifecycle"
               },
               "params": {
                 "type": "object",

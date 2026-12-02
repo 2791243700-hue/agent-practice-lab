@@ -64,7 +64,7 @@ class Store:
                     self.local.rollback_callbacks = None
 
     def on_rollback(self, callback):
-        """Compensate filesystem work if the owning outer transaction fails.
+        """Revert side effects if the owning outer transaction fails.
 
         Nested atomic blocks share this queue; callbacks are discarded only
         after the outer database commit succeeds, including response validation

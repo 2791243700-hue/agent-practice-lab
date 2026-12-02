@@ -129,7 +129,7 @@ for (const [name,sequence] of Object.entries(scenarios)) {
       assert(entry&&!entry.finished,'Tool result must match one unfinished call');
       assert.equal(entry.call.name,result.name);
       entry.finished=true;
-      if(result.name==='save_todos'&&result.status==='ok') assert.equal(decisions.get(result.call_id),'approved');
+      if(['save_todos','remember_preference'].includes(result.name)&&result.status==='ok') assert.equal(decisions.get(result.call_id),'approved');
       if(result.status==='denied') assert.equal(decisions.get(result.call_id),'denied');
     }
     terminal=['run.completed','run.failed','run.cancelled','run.interrupted'].includes(event.kind);
