@@ -1,92 +1,114 @@
 # 十一关课程实施计划
 
-> **For agentic workers:** 实施时按任务逐项执行与验证；可使用 superpowers:executing-plans。本文是待实施计划，复选框不代表已完工。
+**交付基线**为主分支 `0461c61`（PR #19）。01–06 已发布，07–11 已完成实现与本地回归。勾选代表本地功能及相应自动化回归完成。远端发布、真实模型抽样和真人独立体验另行记录。详见[本地验证与交接](../../workshops-2026-12-29.md)。已勾选项依据当前代码和[已有验证记录](../../project-status.md)，未勾选项含待开发与待验证工作。详见[课程设计与学生验收样例](../specs/2026-12-01-eleven-lessons-design.md)。
 
-**Goal：** 保留前四关及历史成绩，按 [课程设计与学生验收样例](../specs/2026-12-01-eleven-lessons-design.md) 逐关交付 05–11，每一关都能单独进入、失败、修正、提交、续做和导出。
+**教学目标**是让学生为自己经常做的一件事设计并验证一套简易 Harness，即把输入、输出、可用工具、授权、停止条件和结果检查写成能反复使用的规则。07–10 每关练习做一项设计决定，11 由学生按任务选用。每关提供独立起点，学生可直接进入，后续关不读取前一关的私人记录。
 
-**Architecture：** 沿用 Next.js 同源代理、FastAPI 单执行槽、AgentScope 工具网关、SQLite 与独立实验工作区。新增能力由版本化课件声明，课程专用服务记录事实；前端只传操作意图，不给自己打分。用一个贯穿前后端的 05 试点验证接口，再逐个增加能力。
-
-**Tech stack／依据：** Python 3.11/3.12、AgentScope 2.0.10、TypeScript、Node 22、Playwright；以 lockfile 和[契约说明](../../../contracts/README.md)为准。核对基线：main `a519a02`，契约 0.1.0（41 HTTP 操作、116 schema、11 类 SSE）。这里只记录起点，不能拿旧测试数字作为新关验收结果。
+**现有架构**采用 Next.js 同源代理、FastAPI 单执行槽、AgentScope 工具网关、SQLite 和独立实验工作区。版本化课件声明能力，后端记录操作与证据，前端提交学生意图并展示反馈。环境为 Python 3.11/3.12、AgentScope 2.0.10、TypeScript、Node 22、Playwright。以锁文件和[契约说明](../../../contracts/README.md)为准。现行契约 v0.1.0 包含 43 个 HTTP 操作、190 个 schema、11 类 SSE 事件。
 
 ## 通用约束与审查重点
 
-- 已发布课件不可变；第一关 1.3.0、其余三关 1.1.0 和更早版本继续按原规则运行。新增课程 ID、顺序及版本见设计表。新增 manifest 放入课程目录即会被导入；未完成的样例放测试 fixture，不发布空壳关。
-- 正式与演示不可混计；内部令牌只走同源代理，模型 Key 只在后端内存。新增工具和写动作实行课程、实验、材料与权限白名单。拒绝、取消、过期、重置后不应写入。不得让模型提供的路径、主机、命令直接驱动系统操作。
-- 区分教学生使用的模拟副作用与真实服务商调用。已发生或结果不明的付费调用一律不自动重发；每个新端点遵守现有归属、并发、版本冲突、幂等、脱敏规范。每关 Tips 都有“读取不调用、明确同意才生成、失败可解释、历史不新增调用”的验收。
-- 五个最易漏的反例及归属：旧版本被重算（A）；两个标签覆盖草稿／证据串实验（B）；删除偏好后仍注入（C）；收到成功写入但回执丢失又投递（G）；应用重启后页面显示旧缓存冒充产物（H）。每项必须有失败样例。
-- 进入前端改动前按 [apps/web/AGENTS.md](../../../apps/web/AGENTS.md) 读取本地安装版本的 Next.js 指南。以下文件名或类型标为“新增”的是拟定接口，不是已存在能力。
+- 01 当前为 1.3.0，02–04 为 1.1.0，05–11 为 1.0.0。继续实验按其 `lesson_version` 取课件。改已发布文案或评分规则须发新版本，保留旧课件、草稿和冻结成绩。课程目录会自动导入 manifest，未完工的样例放测试 fixture。
+- 正式与演示分别记分。内部令牌只走同源代理，模型 Key 只在后端内存。工具和写动作实行课程、实验、材料与权限白名单。拒绝、取消、过期或重置后禁止继续写入。模型提供的路径、主机和命令不得直接驱动系统操作。
+- 页面区分教学模拟与真实付费调用。模型请求结果不明时先查记录，禁止自动重发。05–11 使用本地核对问题。提供模型 Tips 的课程必须单独征得同意，读取和回看历史不产生新调用。
+- 进入前端改动前，按 [apps/web/AGENTS.md](../../../apps/web/AGENTS.md) 读取本地安装版本的 Next.js 指南。D–H 的实际入参以[活动接入说明](../../../contracts/workshops.md)和 OpenAPI 为准。接口、后端或评分变更先协调，再同步契约与实现。
 
-## 接口和数据决策（在 B 做最小实现，随关卡增加分支）
+## 现有接口和后续扩展约束
 
-| 边界 | 复用／增量 | 验收条件 |
+| 边界 | 当前实现 | 后续验收条件 |
 |---|---|---|
-| 课程目录 | 修改 `contracts/lesson.schema.json` 的 order 上限 4→11，同步 `contracts/openapi.json` 摘要／详情。逐关扩展 allowed_tools、工具输入结果、规则、表单的受限集合与大小；不要放开为任意字符串。私有 rules、参考事实不进公开 Lesson。 | 新课可导入；非法序号 12、未注册 evaluator 或工具被拒绝；旧包在既有 DB 再导入一致。 |
-| 观察与操作 | 新增 `GET /attempts/{attempt_id}/activity` → `{kind, revision, state, evidence_refs}`；`POST /attempts/{attempt_id}/activity/actions` 输入 `{expected_revision, action}` + Idempotency-Key，返回同一视图。路径相对 /api/v1。kind 和 action 采用按关卡区分的封闭联合；state 只给界面可见值，evidence_refs 为本实验的不透明引用。 | 同键同体回放首次成功结果；不同体 409；并发旧 revision 409；别的实验的证据不可用。不复用 Attempt.revision 作活动计数。服务端事件和工具回执才是证据。 |
-| 学生输入 | 新增公开 answer_form.kind 和 answers.kind 为 `activity_review`，答案为 `{kind, activity_revision, explanation}`，服务端由当前实验和版本定位完整证据链；不接受客户端通过状态、运行轨迹或文件哈希。扩展现有 reflection-draft 联合以保存这条说明，费用同意不入草稿。 | 状态变更后提交过时版本须重新核对；刷新恢复说明和操作进度。冻结目标版本、材料版本、文件及引用；提交后再编辑不影响历史。 |
-| 工具、记录 | 在 `runs.py` 中从工具注册表取 schema/描述/授权要求，由 `tools.py` 校验冻结白名单再调用具体关卡服务；后端内部动作携带 run_id、call_id。普通运行沿用 SSE；未源自 Run 的时钟、部署状态用 activity 视图读取，不伪造模型事件。 | 重连、分页、复开不会制造“再次执行”。有多轮的证据按阶段关联。Tips 只看生成时已存在的可公开记录；提交与导出只用冻结证据或带时间的已保存记录。 |
-| 评分 | `grading.py` 先按关卡 evaluator 检查 facts；`model_assessment.py` 新增 rubric 提示版本与对应的一条判断标准；`submissions.py` 把当时的活动视图、证据及说明纳入冻结流程。避免把 rules、隐藏答案、连接凭据发送给教学 Agent 或 Tips。 | 客观失败不调用评分模型；正式客观全过且模型逐项通过才录为正式完成；模型错误冻结为未完成；同一提交不能因刷新再扣费。 |
+| 课程目录 | `contracts/lesson.schema.json` 与 `contracts/openapi.json` 已支持序号 1–11，首页按已发布课程去重计数。 | 逐关扩展受限的工具、入参、结果、规则和表单。拒绝序号 12、未注册的工具或评分器。隐藏参考事实和评分规则内部参数。 |
+| 观察与操作 | 相对 `/api/v1`，`GET /attempts/{attempt_id}/activity` 返回含 `kind`、`revision`、`state`、`evidence_refs` 的活动视图。对应的 `POST /attempts/{attempt_id}/activity/actions` 收到 `{expected_revision, action}` 和 `Idempotency-Key` 后返回更新视图。01–04 读取活动返回 404。 | 按关卡扩展受限的活动和动作类型。活动修订号独立于 `Attempt.revision`。同键同体回放首次成功结果，异体或旧版本写入返回 409。跨实验引用无效。 |
+| 学生输入 | 05–11 使用 `activity_review`。草稿含 `learning_reflection`，正式答案含 `activity_revision` 和 `explanation`。费用同意只在本次提交时确认。 | 进度与草稿分别恢复，冲突保留输入并提示核对。服务端按当前实验和活动版本定位证据，冻结提交时的材料、文件和引用。历史提交与导出时的当前活动分开记录。 |
+| 工具与记录 | `runs.py` 和 `tools.py` 处理运行、授权和工具调用。SSE 依事件序号恢复，前端按运行和序号去重。 | 多轮证据按阶段关联。时钟、配置重开等非模型动作通过活动视图观察。重连、分页、复开不得触发再次执行。模型或前端自述不能替代工具回执。 |
+| 评分 | `grading.py` 核对事实，`model_assessment.py` 评阅说明，`submissions.py` 冻结证据。前端以 `Submission.passed` 为准。 | 按课程版本定义学生的一句判断。客观必要项不齐时跳过模型，正式模式下客观项与模型必要项均通过才计成绩。模型出错冻结为未完成。隐藏答案、私有规则与凭据不得进入教学 Agent 或 Tips。 |
 
-新增状态建议保存在现有 Store：按 owner、attempt、课程版本分隔，活动与证据变更在 `db.py` 提供的事务内写入。调度发生项及收件箱需持久唯一约束，在 G 单独走 Alembic 迁移，不改初始迁移。课件下必须有 `manifest.json`、`intro.md`、`task.md`、`materials/`。各关目录采用设计表中的稳定 ID。每次扩展 HTTP／SSE 时同步对应 schema、examples、contracts/README、生成类型、消费端和冻结快照的读写；有破坏性的字段变化另发版本，不借扩关修改既有字段含义。
+新增状态按 owner、attempt、课程版本隔离，活动和证据在 `db.py` 的同一事务中写入。第 10 关为调度发生项及收件箱单独编写 Alembic 迁移，保留初始迁移。课件须有 `manifest.json`、`intro.md`、`task.md`、`materials/`。扩展 HTTP 或 SSE 时同步 schema、examples、契约说明、生成类型、运行时校验、消费端及冻结快照的读写。破坏性字段变化另发版本。
 
-## 按依赖交付
+## 已交付与待验证
 
-每个任务先把本节的失败条件写为测试，单跑确认失败，再实现、跑到通过，最后连同文档一并提交。每一关前端包含导读、必做区、可选变式、恢复和提交反馈。每批 PR 可独立验收；A 不开放任何新关，B–H 只开放该批跑通的关卡。
+### A · 01–04 与课程目录
 
-### A · 解开四关限制，同时保护既有学生
+- [x] 保留前四关及旧版课件。第一关 1.3.0 必做为两轮对话和一句复盘。目录按课程 ID 去重，首页按实际发布数量展示进度，演示不计正式完成。前端工作流已覆盖 `content/lessons/**`。
+- [x] 扩展目录时用上一版生成的测试数据库核对过四关目录、旧实验和冻结提交。检查入口包括 `apps/api/tests/test_lessons.py`、`contracts/validate.mjs` 和 `tests/e2e/learning.spec.ts`。
+- [x] 本批用六关版数据库副本及旧版课程测试库复查旧版导读、续做、Tips、提交和导出。分别验证仅有旧课件和加入新关时的分母。
 
-2026-12-01 已实现并验证。用上一版代码生成测试数据库，再由本分支打开，原四关目录、旧实验和冻结提交一致。
+### B · 05 规划与变更
 
-- [ ] 先在 `apps/api/tests/test_lessons.py`、`contracts/validate.mjs` 和 `tests/e2e/learning.spec.ts` 覆盖含第 5 关的测试目录；同一课程两版本计一次，演示不计正式分子，只有四个已发布课件时仍显示四关。确认序号上限和首页分母对应测试先失败。
-- [ ] 调整上表两份 schema 与 `apps/web/src/app/page.tsx`、`apps/web/src/app/help/page.tsx`，用已发布且去重的目录计算分母；保留第一关入口，清查实训页硬编码。旧复盘组件“/ 4 步”是真实步骤，不能全局替换。更新目录文字及 `.github/workflows/frontend.yml` 的 paths，覆盖仅改 content/lessons 的 PR。
-- [ ] 用含旧课件、旧 Attempt 和 Submission 的数据库副本启动，验证四关内容和成绩不变；按版本查看旧提交，运行既有四关 Tips 和复盘回归。过关产物是兼容目录，不是“十一关已上线”。
+- [x] `content/lessons/05-planning/`、`activities/planning.py` 和 `planning-panel.tsx` 已接通。工具 `propose_plan` 在整轮成功后才采用候选计划。学生用 `advance_plan` 查好空档，用 `reveal_room_change` 揭示变更，改订 B204 后再模拟通知。
+- [x] `plan_revised` 核对变更前后两版计划、已查到的空档、预约与通知顺序。已有无 Key 演示、版本冲突、预演恢复、冻结提交、正式评阅、本地提示和 ZIP 记录的验证。见 `test_activity_planning.py`、`tests/e2e/planning.spec.ts` 和 [DeepSeek 抽样记录](../../planning-pilot-2026-12-01.md)。
+- [ ] 依照实测记录中的任务卡，邀请两位初学者独立完成教室变更与提交，记录首次停顿、是否求助及修复后复测结果。
 
-### B · 05 Planning：先交付一关完整样板
+### C · 06 记忆与隔离
 
-2026-12-01 已实现第五关试点。已验证无 Key 演示、续做、冻结提交、正式评阅、本地 Tips 和 ZIP 活动记录。DeepSeek 另进行了计划与验收抽样。选做以导读中的依赖顺序题提供，真人独立试用仍待反馈。[实测记录](../../planning-pilot-2026-12-01.md)
+- [x] `content/lessons/06-memory/`、`activities/memory.py` 和 `memory-panel.tsx` 已接通。学生批准保存本次实训的排序偏好，在独立会话核对，删除后再开会话。运行携带 `expected_activity_revision`，冻结读取到的偏好及来源。
+- [x] `memory_lifecycle` 核对保存、跨会话使用、删除及再次核对。已有拒绝、实验隔离、冻结成绩、导出与移动端续做记录。见 `test_activity_memory.py`、`tests/e2e/memory.spec.ts` 和[第六关交付记录](../../project-status.md)。
+- [ ] 补记初学者能否独立区分本轮表格要求与长期排序偏好，以及能否通过记录判断偏好是否已删除。
 
-- [ ] 新增 `content/lessons/05-planning/`，材料为小组时间表、教室清单及分阶段发布的变更。新增 `apps/api/src/agent_school/activities/planning.py`；共用接线在同包 `__init__.py`、`service.py`（现有 agent_school/service.py）、`main.py`、`lessons.py`、`runs.py`、`tools.py`、`grading.py`。新增 `apps/web/src/components/activity-review.tsx` 与计划视图，接实训页、草稿、提交及记录导出。检查 `contracts.py` 的运行时 DTO，不只改 JSON。
-- [ ] 在活动接口实现学生动作 `advance_plan`（执行下一可行步骤）、`reveal_room_change`（只能在查时段完成且预约尚未完成时揭示）；工具 `propose_plan` 记录模型给出的步骤 ID、依赖、目标与版本。查时段、预约、通知均为教学预演，不写真实日历。拒绝循环／未知依赖；按依赖检查可行性，不比较唯一的文本或排序。
-- [ ] 验收器 `plan_revised` 对照两版、变更和预演日志。新建 `apps/api/tests/test_activity_planning.py` 和 `tests/e2e/planning.spec.ts`：正确改教室通过；预约前通知、照旧地点通知、复做已完成步骤不能过；另一个实验的 plan ID 不能引用。另测刷新、双标签冲突、草稿恢复、费用未勾、评分超时、Tips 和 ZIP 冻结快照。以这关验证上表共用边界。
-- [ ] 率先让两位初学者从导读走到“教室变更”并提交；若需要开发者告诉他们内部步骤 ID，修改界面或材料后重试，再做 C。
+## 07–11 实施计划
 
-### C · 06 Memory：在新会话核对已批准的偏好
+每关先用失败样例验证测试能识别问题，再实现、回归、更新文档。每批单独验收导读、必做任务、可选变式、草稿恢复、提交反馈和导出。下列设计决定由学生在操作中实践，系统自动带入证据，学生用一句话说明判断，无需抄写内部 ID。
 
-- [x] 新增 `content/lessons/06-memory/`、`activities/memory.py` 和记忆练习面板。经批准后保存本实验的排序偏好。学生可开启隔离的新会话，并在核对结果后确认删除。运行冻结当时读取到的偏好及来源。
-- [x] `memory_lifecycle` 核对保存、跨会话使用、删除及再次核对。后端测试覆盖拒绝、实训隔离、冻结成绩与 ZIP，桌面和手机浏览器覆盖刷新续做、删除确认及提交。DeepSeek 已走通三次会话及正式验收。
+### D · 07 连接本地日历 API 与选做 MCP
 
-### D · 07 API / MCP：接入真实的本地练习服务
+**带回自用 Harness 的决定**是给任务选择最小读取权限，并规定何时停下来重新授权。学生为查日程选只读权限，区分连接检查和查询结果。验收要能从本次授权、实际查询和返回的日程中指出哪一步证明读到了数据。
 
-- [ ] 新增 `content/lessons/07-connectors/`、`activities/connectors.py` 和受项目管理的 `practice_services/calendar/`。本地固定日历服务提供一项带 ID 的日程；只允许预置连接名、回环地址和只读 scope。动作 `connect_calendar`、`check_calendar`、`disconnect_calendar`；工具 `query_calendar`。连接检查与查询是两次不同操作，给出失联／未授权的恢复入口。
-- [ ] MCP 选做以同一日历服务为数据源，通过固定适配器实际完成初始化、列工具、调用工具。只支持内置适配器，不接受用户提供命令或服务器 URL。API 必做可单独发版；适配器未通过相同用例前，不展示选做入口。
-- [ ] `connector_read_verified` 匹配当前授权的服务侧回执与活动 ID。新增 `test_activity_connectors.py`：拒绝、断连、重连、连接通过但无查询均有独立断言；用本地 HTTP 往返验证读取，不用固定字符串充当响应；浏览器覆盖第一次设置连接和修复失败。
+- [x] 新增 `content/lessons/07-connectors/`、`activities/connectors.py` 和受项目管理的 `practice_services/calendar/`。本地固定日历服务提供一项带 ID 的日程。只允许预置连接名、回环地址和只读 scope。动作 `connect_calendar`、`check_calendar`、`disconnect_calendar`。工具 `query_calendar`。连接检查与查询是两次不同操作，给出失联／未授权的恢复入口。
+- [x] MCP 选做以同一日历服务为数据源，通过固定适配器实际完成初始化、列工具、调用工具。只支持内置适配器，不接受用户提供命令或服务器 URL。API 必做可单独发版。测试用同一场日程分别核对 API 和 MCP 的回执。
+- [x] `connector_read_verified` 匹配当前授权的服务侧回执与活动 ID。在 `test_activity_connectors.py` 中分别验证拒绝、断连、重连、连接通过但无查询。用本地 HTTP 往返验证读取，不用固定字符串充当响应。浏览器覆盖第一次设置连接和修复失败。
 
-### E · 08 RAG：引用必须能打开，也必须支持回答
+### E · 08 检索并核对引用依据（RAG）
 
-- [ ] 新增 `content/lessons/08-retrieval/`、`activities/retrieval.py` 与证据查看组件。包内放当前手册、明确标记的旧版和干扰通知。按标题与段落构建有版本的索引；首版中文词表／字符二元组检索，取前 3 段，不要求 embedding 或向量数据库。工具 `search_passages` 只检索该轮已选材料（页面引导选择成套材料）；返回 source_id、passage_id、版本、摘录，点击查看上下文。
-- [ ] 两轮结果用 `answer_with_sources` 工具记录结构化回答（事实值、证据段落，或“依据不足”）；只有本次检索真正返回的段落可引用。验收器 `retrieval_grounded` 对照有效条款、值和无依据题。新增 `test_activity_retrieval.py`：旧版先命中、相似无关段、伪引用、空结果、未选材料及同义问法均可复测；浏览器能从答案打开对应段落。无需学生手填段落编号。
+**带回自用 Harness 的决定**是选定可信资料、可接受的引用和证据不足时的行为。学生用现行手册核对预约期限，遇到缺少访客条款时要求暂停判断并询问。验收同时看有依据的回答和正确停下的记录。
 
-### F · 09 Multi-Agent：串行角色，留可查交接
+- [x] 新增 `content/lessons/08-retrieval/`、`activities/retrieval.py` 与证据查看组件。包内放当前手册、明确标记的旧版和干扰通知。按标题与段落构建有版本的索引。首版中文词表／字符二元组检索，取前 3 段，不要求 embedding 或向量数据库。工具 `search_passages` 只检索该轮已选材料（页面引导选择成套材料）。返回 source_id、passage_id、版本、摘录，点击查看上下文。
+- [x] 两轮结果用 `answer_with_sources` 工具记录结构化回答（事实值、证据段落，或“依据不足”）。只有本次检索真正返回的段落可引用。验收器 `retrieval_grounded` 对照有效条款、值和无依据题。在 `test_activity_retrieval.py` 中覆盖旧版先命中、相似无关段、伪引用、空结果、未选材料及同义问法。浏览器能从答案打开对应段落。无需学生手填段落编号。
 
-- [ ] 新增 `content/lessons/09-collaboration/`、`activities/collaboration.py` 与三栏或顺序排列的初稿／复核意见／修订稿视图。学生显式启动这一轮；运行前说明最多三次角色推理及所选模型。一个 Run 内固定起草→复核→修订三个阶段，共用原执行槽和取消、预算机制，不启动三个后台 Run。角色使用分别构造的上下文；只有复核员初始可读更正通知。
-- [ ] 保存阶段 ID、材料引用、上一阶段产物引用和最终稿；复核不是同一串聊天中替换角色标题。验收器 `handoff_applied` 核对可追溯链以及最终地点。新增 `test_activity_collaboration.py`：缺交接、未采纳有效更正不通过；第二阶段失败或取消后不得运行第三阶段；不自动重试模型；按实际调用计量。浏览器可定位“意见已出现但最终稿未修改”的具体问题。
+### F · 09 多角色协作与交接
 
-### G · 10 Scheduling / Recovery：独立交付调度、恢复与对账
+**带回自用 Harness 的决定**是哪些结果要复核、复核者能看到什么、意见如何影响最终稿。学生对照初稿 A301 和更正通知 B204，说明采纳哪条意见及理由。验收要能从最终稿追溯到具体更正和交接。
 
-- [ ] 新增 `content/lessons/10-scheduling/`、`activities/scheduling.py`、独立 Alembic 迁移及模拟时钟／练习收件箱视图。动作 `arm_schedule`（冻结已确认的本地投递内容与授权范围）、`advance_clock`、`replay_occurrence`、`resume_delivery`。只允许每周一上海时间 08:00、仅本实验收件箱；不得改 OS 时间、启动系统计划任务或在无人同意时调用付费模型。
-- [ ] 存储 occurrence 唯一键 (attempt_id, schedule_id, scheduled_at_utc)，收件箱按 occurrence_id 唯一。状态为 pending、retry_wait、delivered、stopped、needs_review；发生项及首次入队用事务，投递后凭同一键对账。可确认未写入的临时错误最多 3 次（首投、+1 分、再 +2 分）；永久错误停止，结果不明先查收件箱。启动恢复只恢复已授权的练习动作；重置后旧调度不再产生副作用。重复观察不推进时钟。
-- [ ] `schedule_recovered_once` 用[时刻表](../specs/2026-12-01-eleven-lessons-design.md)的必做路径打分；选做耗尽重试不能成为正式门槛。新增 `test_activity_scheduling.py`：07:59 零投递、08:00 首败、08:01 成功、重复触发、并发推进、跨周、重启、回执丢失、三次停止以及人工恢复；核对收件箱行数和模型调用数。浏览器点三次就能观察首败、恢复与重放，无需真实等待。
+- [x] 新增 `content/lessons/09-collaboration/`、`activities/collaboration.py` 与三栏或顺序排列的初稿／复核意见／修订稿视图。学生显式启动这一轮。运行前说明最多三次角色推理及所选模型。一个 Run 内固定起草→复核→修订三个阶段，共用原执行槽和取消、预算机制，不启动三个后台 Run。角色使用分别构造的上下文。只有复核员初始可读更正通知。
+- [x] 保存阶段 ID、材料引用、上一阶段产物引用和最终稿。角色之间只传递允许共享的材料和上一阶段交接内容。验收器 `handoff_applied` 核对可追溯链以及最终地点。在 `test_activity_collaboration.py` 中验证缺交接或未采纳有效更正时验收失败。第二阶段失败或取消后不得运行第三阶段。不自动重试模型。按实际调用计量。浏览器可定位“意见已出现但最终稿未修改”的具体问题。
 
-### H · 11 Engineering：部署可访问的本地课程应用
+### G · 10 调度、恢复与对账
 
-- [ ] 新增 `content/lessons/11-engineering/`、`activities/deployment.py`、`practice_services/course_assistant/` 和实例控制视图。学生选模板、材料、工具和授权策略生成不可变配置包；`deploy_release` 从登记的模板版本启动受控子进程，只绑定回环随机端口，支持 `restart_instance`、`stop_instance`。由同源代理提供实例访问入口；限制实例数、超时、清理孤儿进程。仅执行仓库自带启动器，配置包不能指定命令或代码。
-- [ ] 公布面向“另一个使用者”的启动、输入、检查、停止四步说明。验收材料来自未出现在实例模板里的独立通知；新会话显式选择正式模型并确认，模型访问经父服务授权通道，实例包不含 Key。校验通知产生的待办经批准实际保存。重启创建新进程，用服务端探活与实例读取的产物摘要验证持久化，不能读前端缓存来判定成功。
-- [ ] `deployment_reproducible` 检查版本、探活、同一实例的独立任务和重启后摘要。新增 `test_activity_deployment.py`：启动失败、端口占用、拒绝写入、重启后无文件、同名但不同版本均不能假通过；另测停止后端口释放。浏览器用两个独立 context 走完发布与使用。回滚留给选做，云部署不列作发布条件。
+**带回自用 Harness 的决定**是何时自动重试、何时停止交给人、怎样判断操作是否已完成。学生根据同一期投递的尝试记录和收件箱解释重放为何没发第二封。验收看投递凭证、失败原因和恢复过程。
 
-C–H 中 `activities/` 相对 `apps/api/src/agent_school/`，测试文件相对 `apps/api/tests/`；各关新增对应 `tests/e2e/<能力>.spec.ts`。每关提交一次从公开课件生成、工具运行、草稿恢复、正式提交到导出的纵向改动；不要先合并七套未接线的 manifest。
+- [x] 新增 `content/lessons/10-scheduling/`、`activities/scheduling.py`、独立 Alembic 迁移及模拟时钟／练习收件箱视图。动作 `arm_schedule`（冻结已确认的本地投递内容与授权范围）、`advance_clock`、`replay_occurrence`、`resume_delivery`。限定为每周一上海时间 08:00 投递到本实验的收件箱。不得改 OS 时间、启动系统计划任务或在无人同意时调用付费模型。
+- [x] 存储 occurrence 唯一键 (attempt_id, schedule_id, scheduled_at_utc)，收件箱按 occurrence_id 唯一。状态为 pending、retry_wait、delivered、stopped、needs_review。发生项及首次入队用事务，投递后凭同一键对账。可确认未写入的临时错误最多 3 次（首投、+1 分、再 +2 分）。永久错误停止，结果不明先查收件箱。启动恢复只恢复已授权的练习动作。重置后旧调度不再产生副作用。重复观察不推进时钟。
+- [x] `schedule_recovered_once` 用[时刻表](../specs/2026-12-01-eleven-lessons-design.md)的必做路径打分。选做耗尽重试不能成为正式门槛。在 `test_activity_scheduling.py` 中覆盖 07:59 零投递、08:00 首败、08:01 成功、重复触发、并发推进、跨周、重启、回执丢失、三次停止以及人工恢复。核对收件箱行数和模型调用数。浏览器点三次就能观察首败、恢复与重放，无需真实等待。
+
+### H · 11 设计并验证自己使用的简易 Harness
+
+稳定 ID 为 `11-engineering`。学生选择自己经常重复的一件事，例如把通知整理成待办、把会议纪要整理成分工清单。课程提供可替换的练习材料。学生可以在本关内完成全部验证，无需编程、配置第二把 Key 或邀请他人。
+
+#### 必做 · 配置、运行、反馈、复用
+
+- [x] 新增 `content/lessons/11-engineering/`、`activities/harness.py` 和配置及结果核对视图。让学生确定必填输入、输出字段与格式、允许使用的材料和工具、须批准的操作、缺项或工具失败时的停止条件、恢复方式和结果检查标准。允许按任务取舍检索、记忆、复核或调度。提供简短示例，允许自拟任务。
+- [x] 保存可命名、可重新打开的配置版本。服务端记录配置内容和版本，修改时产生新版本，运行绑定所用版本。配置与单次材料、聊天、Key 和批准记录分开。重开后展示已保存的规则，换材料即可再用，每次写入单独请求批准。
+- [x] **输入 A，正常完成。** 学生给出完整材料，按自定标准核对输出及依据。发现缺漏可要求修正，再核对。保存前展示内容和目标，批准并取得工具成功回执后才显示已保存。记录实际产物、输入来源和检查结果。
+- [x] **输入 B，缺项后恢复。** 重新打开同一配置版本，换一份内容不同、缺少某个必填信息的材料。用独立上下文验证系统能指出缺项并暂停，等待期间没有写入。学生补充后从该任务继续，核对新结果与补充内容，再单独批准保存。不得沿用 A 的事实、产物或授权。
+- [x] **对照反馈。** 并列展示两次输入、所用规则、暂停原因、补充记录、检查结果和实际保存回执。定位首个未满足的条件并提供返回操作入口。学生用一句话解释哪条规则在第二次发挥了作用，以及如何核实。若修改规则，保留旧证据，提示用新版本重新验证两份输入。
+
+#### 验收与回归
+
+- [x] 由 `harness_reusable` 核对同实验、同一配置版本、不同输入、重开记录、正常完成、缺项暂停、补齐后恢复、输出检查与批准后的实际产物。后端依据配置中声明的必填项和输出结构检查执行记录，模型结合证据评阅学生判断。拒绝只提交配置文件、两张截图或同一输入重放。
+- [x] 新增 `test_activity_harness.py` 和 `tests/e2e/harness.spec.ts`。覆盖改版混用、输入重复、沿用旧值、缺项时猜测或提前写入、取消或拒绝后仍写入、批准后工具失败、刷新重复执行、输出未通过检查、服务端重开与导出。第二份输入等待补充时刷新可续做，重开配置从服务端读取，历史冻结证据保持可查。
+- [x] 默认通过现有实训工作区完成两次验证。预置工具受当前课程和材料白名单约束。仅在学生主动发起并明确同意时调用付费模型。独立实例、另一名使用者和公网部署均不作为正式评分条件。
+
+#### 选做 · 交给他人试用或部署本地实例
+
+- [x] 进阶选做可以把配置发布为受控本地实例，再发布第二版并回滚。选做失败单独反馈。
+- [ ] 由同学在新输入上验证说明是否清楚，记录真人体验。
+- [x] 本机实例用 `activities/deployment.py`、`practice_services/course_assistant/` 及 `deploy_release`、`restart_instance`、`stop_instance` 管理受控进程。仅允许登记的模板及仓库自带启动器，配置包不能指定命令或代码。绑定回环随机端口，经同源代理访问，限制实例数与超时，清理孤儿进程。模型经父服务授权，包内不含 Key。
+- [x] 选做回归 `test_activity_deployment.py` 核对独立输入、实际探活、版本、产物摘要与重启后读回。覆盖端口占用、启动失败、写入拒绝、重启后产物缺失、停止释放端口和回滚。浏览器缓存不作持久化证明。
+
+以上 `activities/` 相对 `apps/api/src/agent_school/`，后端测试相对 `apps/api/tests/`，前端组件相对 `apps/web/src/components/`。每关同步补充 `tests/e2e/<能力>.spec.ts`。按关交付课件、工具、草稿恢复、验收和导出，完整验证后开放该关入口。
 
 ## 每批验证、文档和退出条件
 
-在对应目录执行以下命令；命令与仓库 CI 对齐。每项失败先修复再推进，不用旧分支数字代替本次结果。
+以下命令供后续开发时在对应目录执行。每项按仓库 CI 验证，记录当次结果并修复失败项。
 
 | 目录 | 命令（顺序执行） | 合格证据 |
 |---|---|---|
@@ -94,4 +116,9 @@ C–H 中 `activities/` 相对 `apps/api/src/agent_school/`，测试文件相对
 | apps/api | `uv sync --locked`；`uv run ruff check --config pyproject.toml src tests`；`uv run ruff format --check --config pyproject.toml src tests alembic`；`uv run pytest -q` | 对应活动用例先红后绿，全量通过；Linux、Windows × Python 3.11、3.12 均通过；迁移用旧库副本验证。 |
 | apps/web | `npm ci`；`npm run format:check`；`npm run typecheck`；`npm test`；`npm run build`；`npm run test:e2e` | 演示可无 Key 体验；正式调用边界正确；所有已发布关的 Tips、历史、刷新和导出回归通过。浏览器测试环境依仓库配置准备 Chromium/Chrome。 |
 
-每个 PR 更新 [用户指南](../../user-guide.md)、[项目状态](../../project-status.md)与[接口变更记录所在的契约说明](../../../contracts/README.md)；涉及运行或部署时再更新[后端交接](../../backend-handoff.md)与启动／停止说明。PR 贴出至少一个成功和一个失败用例，以及实际跑过的环境。脚本模型覆盖逻辑；在有预算和明确同意时用真实模型抽测 05 修改计划、08 引用、09 交接、10 不重复计费及 11 独立任务，记录模型标识和结果，不记录密钥。没有实测的部分标为未验证。正式课程发布以前，浏览器、迁移、旧版本回归、人工初学者试用均需有记录；阻塞仅推迟该关，不提前展示入口。若已发布课件发现问题，停止新尝试的入口或发修正版，不删除或覆盖旧成绩。
+每个 PR 更新[用户指南](../../user-guide.md)、[项目状态](../../project-status.md)与[契约说明](../../../contracts/README.md)。涉及运行或部署时同步[后端交接](../../backend-handoff.md)与启动、停止说明。列出实际环境及至少一个成功用例和一个失败用例。
+
+- [x] 逐关记录浏览器、旧版本兼容、涉及的迁移和数据恢复验证。未满足发布条件时暂缓该关。修复已发布课件时另发版本，必要时暂停创建新实验，保留旧成绩。
+- [x] 已区分脚本模型回归、真实模型抽样和初学者独立试用。
+- [ ] 在得到授权后补做真实模型抽样。真实模型需有预算与明确同意，记录模型标识和结果，省略密钥。后续抽查 07 日历查询回执、08 引用、09 交接、10 重放计费与 11 同一配置下两份不同输入。未实测的项目标为待验证。
+- [ ] 新关发布前请至少两名初学者独立体验正常与失败场景，记录卡点、反馈和复测。第 11 关重点观察学生能否自行选任务、说明停止条件、在第二次使用时找到并复用已保存配置。

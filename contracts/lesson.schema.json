@@ -108,7 +108,11 @@
           "save_todos",
           "propose_plan",
           "remember_preference",
-          "arrange_memory_todos"
+          "arrange_memory_todos",
+          "query_calendar",
+          "search_passages",
+          "answer_with_sources",
+          "save_harness_output"
         ]
       },
       "maxItems": 4,
@@ -617,6 +621,181 @@
               "evaluator": {
                 "type": "string",
                 "const": "memory_lifecycle"
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            },
+            "required": [
+              "id",
+              "required",
+              "message",
+              "evaluator",
+              "params"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "evaluator": {
+                "type": "string",
+                "const": "connector_read_verified"
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            },
+            "required": [
+              "id",
+              "required",
+              "message",
+              "evaluator",
+              "params"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "evaluator": {
+                "type": "string",
+                "const": "retrieval_grounded"
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            },
+            "required": [
+              "id",
+              "required",
+              "message",
+              "evaluator",
+              "params"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "evaluator": {
+                "type": "string",
+                "const": "handoff_applied"
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            },
+            "required": [
+              "id",
+              "required",
+              "message",
+              "evaluator",
+              "params"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "evaluator": {
+                "type": "string",
+                "const": "schedule_recovered_once"
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            },
+            "required": [
+              "id",
+              "required",
+              "message",
+              "evaluator",
+              "params"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "evaluator": {
+                "type": "string",
+                "const": "harness_reusable"
               },
               "params": {
                 "type": "object",

@@ -4,6 +4,18 @@ from pathlib import Path
 
 from agent_school.errors import not_found
 
+WORKSHOP_RULES = {
+    "connector_read_verified": ("07-connectors", {"query_calendar"}, {"calendar-brief"}),
+    "retrieval_grounded": (
+        "08-retrieval",
+        {"search_passages", "answer_with_sources"},
+        {"handbook-current", "handbook-old", "poster"},
+    ),
+    "handoff_applied": ("09-collaboration", set(), {"notice-base", "notice-correction"}),
+    "schedule_recovered_once": ("10-scheduling", set(), {"weekly-tasks"}),
+    "harness_reusable": ("11-engineering", {"save_harness_output"}, {"design-examples"}),
+}
+
 
 def confined(root, relative):
     root = Path(root).resolve()
@@ -79,6 +91,21 @@ class LessonCatalog:
             source["source_id"] not in material_ids for source in form["sources"]
         ):
             raise ValueError("Answer form references missing course material")
+        for evaluator, (identifier, tools, files) in WORKSHOP_RULES.items():
+            matches = [r for r in manifest["rules"] if r["evaluator"] == evaluator]
+            if matches or manifest["id"] == identifier or tools.intersection(manifest["allowed_tools"]):
+                if (
+                    manifest["id"] != identifier
+                    or set(manifest["allowed_tools"]) != tools
+                    or material_ids != files
+                    or len(matches) != 1
+                    or not matches[0]["required"]
+                    or form["kind"] != "activity_review"
+                    or not policy
+                ):
+                    raise ValueError(
+                        "Workshop requires its registered lesson, tools, materials and assessment"
+                    )
         forms = {
             "choice_answer": "choice",
             "read_and_check_facts": "facts",

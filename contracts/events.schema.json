@@ -60,6 +60,9 @@
         },
         {
           "$ref": "#/$defs/RememberPreferenceApproval"
+        },
+        {
+          "$ref": "#/$defs/SaveHarnessOutputApproval"
         }
       ]
     },
@@ -343,7 +346,11 @@
             "save_todos",
             "propose_plan",
             "remember_preference",
-            "arrange_memory_todos"
+            "arrange_memory_todos",
+            "query_calendar",
+            "search_passages",
+            "answer_with_sources",
+            "save_harness_output"
           ]
         },
         "status": {
@@ -1320,6 +1327,18 @@
         },
         {
           "$ref": "#/$defs/ArrangeMemoryTodosCall"
+        },
+        {
+          "$ref": "#/$defs/QueryCalendarCall"
+        },
+        {
+          "$ref": "#/$defs/SearchPassagesCall"
+        },
+        {
+          "$ref": "#/$defs/AnswerWithSourcesCall"
+        },
+        {
+          "$ref": "#/$defs/SaveHarnessOutputCall"
         }
       ],
       "discriminator": {
@@ -1331,7 +1350,11 @@
           "save_todos": "#/$defs/SaveTodosCall",
           "propose_plan": "#/$defs/ProposePlanCall",
           "remember_preference": "#/$defs/RememberPreferenceCall",
-          "arrange_memory_todos": "#/$defs/ArrangeMemoryTodosCall"
+          "arrange_memory_todos": "#/$defs/ArrangeMemoryTodosCall",
+          "query_calendar": "#/$defs/QueryCalendarCall",
+          "search_passages": "#/$defs/SearchPassagesCall",
+          "answer_with_sources": "#/$defs/AnswerWithSourcesCall",
+          "save_harness_output": "#/$defs/SaveHarnessOutputCall"
         }
       }
     },
@@ -1486,6 +1509,21 @@
         },
         {
           "$ref": "#/$defs/DeniedMemoryResult"
+        },
+        {
+          "$ref": "#/$defs/QueryCalendarResult"
+        },
+        {
+          "$ref": "#/$defs/SearchPassagesResult"
+        },
+        {
+          "$ref": "#/$defs/AnswerWithSourcesResult"
+        },
+        {
+          "$ref": "#/$defs/SaveHarnessOutputResult"
+        },
+        {
+          "$ref": "#/$defs/DeniedHarnessResult"
         }
       ]
     },
@@ -2326,6 +2364,882 @@
         "task_id",
         "title",
         "due_date"
+      ]
+    },
+    "SaveHarnessOutputApproval": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "call_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "tool_name": {
+          "type": "string",
+          "const": "save_harness_output"
+        },
+        "arguments": {
+          "$ref": "#/$defs/HarnessWritePreview"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "denied",
+            "expired",
+            "cancelled"
+          ]
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "approve",
+                "deny"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "decided_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "run_id",
+        "call_id",
+        "tool_name",
+        "arguments",
+        "status",
+        "decision",
+        "created_at",
+        "expires_at",
+        "decided_at"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "pending"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "type": "null"
+              },
+              "decided_at": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "approved"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "type": "string",
+                "const": "approve"
+              },
+              "decided_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "denied"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "type": "string",
+                "const": "deny"
+              },
+              "decided_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "expired"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "type": "null"
+              },
+              "decided_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "cancelled"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "type": "null"
+              },
+              "decided_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "QueryCalendarCall": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "name": {
+          "type": "string",
+          "const": "query_calendar"
+        },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "event_id": {
+              "type": "string",
+              "const": "course-report"
+            }
+          },
+          "required": [
+            "event_id"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "arguments"
+      ]
+    },
+    "SearchPassagesCall": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "name": {
+          "type": "string",
+          "const": "search_passages"
+        },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 180
+            }
+          },
+          "required": [
+            "query"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "arguments"
+      ]
+    },
+    "AnswerWithSourcesCall": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "name": {
+          "type": "string",
+          "const": "answer_with_sources"
+        },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "question": {
+              "type": "string",
+              "enum": [
+                "booking",
+                "visitors"
+              ]
+            },
+            "conclusion": {
+              "type": "string",
+              "enum": [
+                "specified",
+                "insufficient"
+              ]
+            },
+            "amount": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 999
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "unit": {
+              "type": "string",
+              "enum": [
+                "working_days",
+                "days",
+                "people",
+                "unknown"
+              ]
+            },
+            "passage_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              "maxItems": 3,
+              "minItems": 0
+            },
+            "follow_up": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "question",
+            "conclusion",
+            "amount",
+            "unit",
+            "passage_ids",
+            "follow_up"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "arguments"
+      ]
+    },
+    "SaveHarnessOutputCall": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "name": {
+          "type": "string",
+          "const": "save_harness_output"
+        },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/HarnessRow"
+              },
+              "maxItems": 6,
+              "minItems": 1
+            }
+          },
+          "required": [
+            "rows"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "arguments"
+      ]
+    },
+    "QueryCalendarResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "call_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "name": {
+          "type": "string",
+          "const": "query_calendar"
+        },
+        "status": {
+          "type": "string",
+          "const": "ok"
+        },
+        "data": {
+          "$ref": "#/$defs/CalendarReceipt"
+        }
+      },
+      "required": [
+        "call_id",
+        "name",
+        "status",
+        "data"
+      ]
+    },
+    "SearchPassagesResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "call_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "name": {
+          "type": "string",
+          "const": "search_passages"
+        },
+        "status": {
+          "type": "string",
+          "const": "ok"
+        },
+        "data": {
+          "$ref": "#/$defs/PassageSearch"
+        }
+      },
+      "required": [
+        "call_id",
+        "name",
+        "status",
+        "data"
+      ]
+    },
+    "AnswerWithSourcesResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "call_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "name": {
+          "type": "string",
+          "const": "answer_with_sources"
+        },
+        "status": {
+          "type": "string",
+          "const": "ok"
+        },
+        "data": {
+          "$ref": "#/$defs/SourceAnswer"
+        }
+      },
+      "required": [
+        "call_id",
+        "name",
+        "status",
+        "data"
+      ]
+    },
+    "SaveHarnessOutputResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "call_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "name": {
+          "type": "string",
+          "const": "save_harness_output"
+        },
+        "status": {
+          "type": "string",
+          "const": "ok"
+        },
+        "data": {
+          "$ref": "#/$defs/HarnessReceipt"
+        }
+      },
+      "required": [
+        "call_id",
+        "name",
+        "status",
+        "data"
+      ]
+    },
+    "DeniedHarnessResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "call_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "name": {
+          "type": "string",
+          "const": "save_harness_output"
+        },
+        "status": {
+          "type": "string",
+          "const": "denied"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          },
+          "required": [
+            "message"
+          ]
+        }
+      },
+      "required": [
+        "call_id",
+        "name",
+        "status",
+        "data"
+      ]
+    },
+    "HarnessWritePreview": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "case": {
+          "type": "string",
+          "enum": [
+            "A",
+            "B",
+            "personal"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "preview": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000
+        }
+      },
+      "required": [
+        "case",
+        "version",
+        "destination",
+        "preview"
+      ]
+    },
+    "HarnessRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 22,
+          "pattern": "^[^\\r\\n|]+$"
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250,
+          "pattern": "^[^\\r\\n|]+$"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ]
+    },
+    "CalendarReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "receipt_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "grant_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "adapter": {
+          "type": "string",
+          "enum": [
+            "api",
+            "mcp"
+          ]
+        },
+        "event": {
+          "$ref": "#/$defs/CalendarEvent"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 70
+          },
+          "maxItems": 5,
+          "minItems": 0
+        }
+      },
+      "required": [
+        "receipt_id",
+        "grant_id",
+        "run_id",
+        "adapter",
+        "event",
+        "steps"
+      ]
+    },
+    "PassageSearch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "index_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 70
+        },
+        "passages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RetrievedPassage"
+          },
+          "maxItems": 3,
+          "minItems": 0
+        }
+      },
+      "required": [
+        "query",
+        "index_version",
+        "passages"
+      ]
+    },
+    "SourceAnswer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "question": {
+          "type": "string",
+          "enum": [
+            "booking",
+            "visitors"
+          ]
+        },
+        "conclusion": {
+          "type": "string",
+          "enum": [
+            "specified",
+            "insufficient"
+          ]
+        },
+        "amount": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "working_days",
+            "days",
+            "people",
+            "unknown"
+          ]
+        },
+        "passage_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "maxItems": 3,
+          "minItems": 0
+        },
+        "follow_up": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "passages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RetrievedPassage"
+          },
+          "maxItems": 3,
+          "minItems": 0
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "index_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 70
+        }
+      },
+      "required": [
+        "question",
+        "conclusion",
+        "amount",
+        "unit",
+        "passage_ids",
+        "follow_up",
+        "run_id",
+        "passages",
+        "query",
+        "index_version"
+      ]
+    },
+    "HarnessReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/FileInfo"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "call_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "case_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "preview": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000
+        }
+      },
+      "required": [
+        "file",
+        "run_id",
+        "call_id",
+        "case_id",
+        "version",
+        "preview"
+      ]
+    },
+    "CalendarEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "const": "course-report"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "starts_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "room": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "starts_at",
+        "room"
+      ]
+    },
+    "RetrievedPassage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "passage_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "source_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 70
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      },
+      "required": [
+        "passage_id",
+        "source_id",
+        "version",
+        "title",
+        "section",
+        "text",
+        "context",
+        "score"
       ]
     }
   }

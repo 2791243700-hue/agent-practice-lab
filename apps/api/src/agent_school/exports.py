@@ -5,6 +5,7 @@ import zipfile
 
 from fastapi.responses import Response
 
+from agent_school.activity_summary import activity_summary, submission_summary
 from agent_school.errors import AppError, new_id, revision
 from agent_school.service import now
 
@@ -47,7 +48,7 @@ class ExportService:
                 **run,
                 "snapshot": {
                     k: run["snapshot"][k]
-                    for k in ("settings", "selected_file_ids", "memory")
+                    for k in ("settings", "selected_file_ids", "memory", "workshop")
                     if k in run["snapshot"]
                 },
                 "tips": {k: tips[k] for k in ("assessment", "gaps", "next_steps", "evidence")}
@@ -63,12 +64,16 @@ class ExportService:
                 if event["kind"] == "message.completed" and event["payload"]["content"].strip()
             ]
         submissions = [s for s in school.store.list("submission") if s["attempt_id"] == attempt_id]
+        service = school.activities.get(attempt["lesson_id"])
+        activity = service.get(attempt_id) if service else None
+        sections = [learning_summary(lesson["manifest"]["title"], clean_runs, answers).rstrip()]
+        if attempt["lesson_id"] in school.workshops:
+            sections.append("\n".join(activity_summary(activity)))
+        sections.append("\n".join(submission_summary(submissions)))
         key = new_id("export")
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-            archive.writestr(
-                "学习摘要.md", learning_summary(lesson["manifest"]["title"], clean_runs, answers)
-            )
+            archive.writestr("学习摘要.md", "\n\n".join(sections).rstrip() + "\n")
             archive.writestr(
                 "learning.json",
                 json.dumps(
@@ -78,18 +83,17 @@ class ExportService:
                         "events": events,
                         "submissions": submissions,
                         "reflection_draft": school.reflection.get_draft(attempt_id),
-                        **(
-                            {"activity": school.planning.get(attempt_id)}
-                            if attempt["lesson_id"] == "05-planning"
-                            else {"activity": school.memory.get(attempt_id)}
-                            if attempt["lesson_id"] == "06-memory"
-                            else {}
-                        ),
+                        **({"activity": activity} if activity else {}),
                     },
                     ensure_ascii=False,
                     indent=2,
                 ),
             )
+            if attempt["lesson_id"] == "11-engineering":
+                archive.writestr(
+                    "harness/versions.json",
+                    json.dumps(school.harness.versions(attempt_id), ensure_ascii=False, indent=2),
+                )
             archive.writestr(
                 "lesson.json", json.dumps(school.catalog.public(lesson), ensure_ascii=False, indent=2)
             )

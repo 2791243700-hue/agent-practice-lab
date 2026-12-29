@@ -2,15 +2,15 @@
 
 > 草稿恢复、学习记录摘要和导出的最新说明见[当前版本索引](../docs/project-status.md)。
 
-更新：2026-12-02。现行契约 v0.1.0 包含 43 个 HTTP 操作、144 个 schema、11 类 SSE 事件。正式验收策略随课程版本固定。机器可读字段见 OpenAPI。
+2026-12-29 本地版。新增活动、工具参数、授权与导出见[第 07–11 关接入说明](workshops.md)。现行契约 v0.1.0 包含 43 个 HTTP 操作、190 个 schema、11 类 SSE 事件。正式验收策略随课程版本固定。机器可读字段见 OpenAPI。
 
-学习记录 ZIP 的 `learning.json` 在每个 `runs[]` 元素上提供 `tips`。第五、六关终态使用本地核对提示，其他关卡使用已缓存的模型建议，暂无建议时为 `null`。`学习摘要.md` 按轮次列出任务、回答与建议，导出不请求模型。
+学习记录 ZIP 的 `learning.json` 在每个 `runs[]` 元素上提供 `tips`。第五至十一关终态使用本地核对提示，其他关卡使用已缓存的模型建议，暂无建议时为 `null`。`学习摘要.md` 按轮次列出任务、回答与建议，导出不请求模型。
 
 ## 文件与唯一来源
 
 | 文件 | 用途 |
 | --- | --- |
-| [openapi.json](openapi.json) | 43 个 HTTP 操作、144 个 schema 的请求、响应、字段约束和操作 ID |
+| [openapi.json](openapi.json) | 43 个 HTTP 操作、190 个 schema 的请求、响应、字段约束和操作 ID |
 | [events.schema.json](events.schema.json) | 11 类 SSE 事件及每类 payload 的 JSON Schema |
 | [lesson.schema.json](lesson.schema.json) | 服务端私有课程 manifest，包括评分规则和参考事实 |
 | [types.d.ts](types.d.ts) | 从 OpenAPI 生成的 TypeScript 类型，不手工修改 |
@@ -69,17 +69,17 @@ ModelProfile.revision 初始为 1，非敏感配置或内存凭据变更时递�
 | PATCH /attempts/{attempt_id} | expected_revision、settings、selected_file_ids | 更新下一轮配置 |
 | POST /attempts/{attempt_id}/reset | expected_revision；幂等键 | 201 新 Attempt，旧记录保留 |
 | GET /attempts/{attempt_id}/reflection-draft | 实训 ID | ReflectionDraft；未保存 revision=0、draft=null，不调用模型 |
-| GET /attempts/{attempt_id}/activity | 第 05 或 06 关实训 ID | AttemptActivity，按 kind 区分计划预演和记忆练习 |
-| POST /attempts/{attempt_id}/activity/actions | expected_revision、action.kind、幂等键 | AttemptActivity；推进计划预演或记忆练习 |
+| GET /attempts/{attempt_id}/activity | 第 05–11 关实训 ID | AttemptActivity，按 kind 区分七种活动 |
+| POST /attempts/{attempt_id}/activity/actions | expected_revision、action.kind、幂等键 | AttemptActivity；按关卡执行一次活动操作 |
 | PUT /attempts/{attempt_id}/reflection-draft | expected_revision、expected_attempt_revision、draft | ReflectionDraft；自动保存，独立 revision，不修改 Attempt |
 | GET /attempts/{attempt_id}/files | 实训 ID | 材料和当前产物列表 |
 | GET /attempts/{attempt_id}/files/{file_id} | 文件 ID | FilePreview，最多 20000 字符 |
 | GET /attempts/{attempt_id}/files/{file_id}/download | 文件 ID | 完整附件下载 |
-| POST /runs | attempt_id、expected_attempt_revision、profile_id、input_text，第 06 关额外要求 expected_activity_revision，使用幂等键 | 202 Run |
+| POST /runs | attempt_id、expected_attempt_revision、profile_id、input_text，第 06–11 关需 expected_activity_revision，第 09 关还需 role_consent=true，使用幂等键 | 202 Run |
 | GET /attempts/{attempt_id}/runs | cursor、limit 可选 | 运行历史 |
 | GET /runs/{run_id} | 运行 ID | 状态、脱敏快照、用量、pending_approval |
-| GET /runs/{run_id}/tips | 运行 ID | 第五、六关终态的本地提示，或其他关卡已保存的 Tips；暂无返回 null |
-| POST /runs/{run_id}/tips | profile_id、expected_profile_revision、幂等键 | 第五、六关返回同一份本地提示；其他关卡生成一次模型建议并缓存 |
+| GET /runs/{run_id}/tips | 运行 ID | 第五至十一关终态的本地提示，或其他关卡已保存的 Tips；暂无返回 null |
+| POST /runs/{run_id}/tips | profile_id、expected_profile_revision、幂等键 | 第五至十一关返回同一份本地提示；其他关卡生成一次模型建议并缓存 |
 | POST /runs/{run_id}/cancel | `{}` | 202 当前 Run，等待终态确认取消完成 |
 | GET /runs/{run_id}/event-history | after_seq=0、limit=100，上限 500 | 持久化事件分页 |
 | GET /runs/{run_id}/events | after_seq 或 Last-Event-ID | SSE 重放与订阅 |
@@ -121,15 +121,15 @@ ModelProfile.provider 仍固定为 openai-compatible，表示 Chat Completions �
 
 - LessonDetail 只返回公开导读、任务、规则说明、允许的设置/工具以及作答表单，不能返回正确选项、参考事实或私有 rules。课程包虽在源码中可查看，界面仍不直接泄露答案；本地实训不是防作弊考试系统。
 - GET lesson 不传 version 取最新版；继续已有 Attempt 必须传其 lesson_version。创建实训显式传版本；所有课件和材料按版本存档。version 保持 1—40 字符：最新版按点分段排序，十进制数字段按数值、文本段按字典顺序，同位置数字高于文本，完全等价的分段按原字符串打破平局。它不是完整 SemVer 比较器；例如 1.0.0 高于 1.0.beta，混合文本不会使课程列表失败。
-- 当前课件 ID 为 01-task、02-context、03-tools、04-permission、05-planning、06-memory。课件、列表和详情的 order 支持 1–11。目录按 lesson_id 去重，只列出每关最新的已发布版本，并按 order 排序。指定版本仍可查看旧导读。
+- 当前课件 ID 为 01-task、02-context、03-tools、04-permission、05-planning、06-memory、07-connectors、08-retrieval、09-collaboration、10-scheduling、11-engineering。课件、列表和详情的 order 支持 1–11。目录按 lesson_id 去重，只列出每关最新的已发布版本，并按 order 排序。指定版本仍可查看旧导读。
 
 第 05 关的预演使用独立的 activity revision。一次操作只推进一步；查到共同空档后需先揭示变更，预约后才可通知。旧 activity revision 写入返回 409，运行进行中不可推进。工具 `propose_plan` 暂存本轮候选计划，运行完成时采用本轮最后一版，失败或取消后保留原先可预演的计划。正式评分仅发送本次采用的两轮计划证据。
 
 第 06 关的 `MemoryActivity` 记录当前会话、偏好与三次核对结果。活动动作 `start_session` 和 `forget_preference` 使用活动 revision。启动本关运行时，用 `expected_activity_revision` 传入页面显示的活动 revision。缺少该字段返回 422，版本冲突返回 409 REVISION_CONFLICT，请求不会启动运行。页面保留原任务并重新读取活动，学生核对会话后可手动发送。`Run.snapshot.memory` 冻结会话号和本轮读取的偏好来源。对话历史按实训及会话隔离。偏好删除仅影响后续读取，已有运行与提交证据可继续查阅。第 01–04 关的活动读取返回 404。
 
-第五、六关草稿为 `{kind:"activity_review", learning_reflection}`。正式提交使用 `{kind:"activity_review", activity_revision, explanation}` 作答。提交证据中的 `kind:"activity"` 保存评分时的活动快照，ZIP 中 `learning.json.activity` 保存导出时的活动状态。
+第五至十一关草稿为 `{kind:"activity_review", learning_reflection}`。正式提交使用 `{kind:"activity_review", activity_revision, explanation}` 作答。提交证据中的 `kind:"activity"` 保存评分时的活动快照，ZIP 中 `learning.json.activity` 保存导出时的活动状态。
 - Attempt.mode 在创建时固定为 live 或 demo，后续不可修改。demo 仅在 /me.capabilities.demo_enabled=true 时可建，否则 403 DEMO_DISABLED。Run 模式从 Attempt 派生，前端不能直接指定。
-- 同一 Attempt 的运行可使用此前的产物，并沿用同一对话范围内的已完成消息。第 06 关的每次会话有独立对话记录。profile_id 在 live 启动时必须非 null，在 demo 时必须为 null，否则 422 MODE_MISMATCH。
+- 同一 Attempt 只按本关允许的范围使用历史消息和产物。第 06 关按会话隔离，第 07–11 关使用各自受限的上下文。profile_id 在 live 启动时必须非 null，在 demo 时必须为 null，否则 422 MODE_MISMATCH。
 - 材料 ID 是课程版本内稳定的逻辑 ID。复制到不同 Attempt 后 ID 相同，读取时检查 Attempt 归属。selected_file_ids 只能包含当前实训的预置材料，可以为空。读取材料工具仅访问已选资料。第一关向模型提供归档固定通知，第六关向模型提供当前练习的三项待办。使用材料读取工具的关卡须通过工具获取正文，浏览器预览只供学生查看。
 - 产物 file_id 绑定不可变文件版本；每次保存分配新 ID，当前文件列表只显示最新一组。旧 file_id 在原实验内仍可读取，提交下载绑定提交快照，不能跳转到最新文件。
 - Settings 当前只包含 system_instruction（最多 2000 字符，可为空）和 temperature（0—1）。学生仅能修改 settings_policy.editable_fields 列出的字段，其余必须与原值相同，否则 422 VALIDATION_ERROR。后端应用模型参数兼容性检查，不静默忽略不支持参数。
@@ -191,12 +191,17 @@ data: {"schema_version":"0.1.0","run_id":"run-example","attempt_id":"attempt-exa
 | read_material | file_id | source_id、content、truncated |
 | lookup_course | course_id | course_id、session_date、room |
 | save_todos | items：task_id、title、due_date、source_id | 一组 Markdown + JSON 的 FileInfo |
+| propose_plan | steps | 本轮候选计划，整轮完成后才生效 |
 | remember_preference | key=todo_order，value=due_date_asc | 已批准写入的排序偏好及来源运行 |
 | arrange_memory_todos | task_ids（恰好三项）、layout（list 或 table） | 按实际顺序返回练习待办和排版 |
+| query_calendar | event_id | 当前授权下的只读日程与回执 |
+| search_passages | query | 本轮所选资料中的至多三段原文及其版本 |
+| answer_with_sources | question、conclusion、amount、unit、passage_ids、follow_up | 经本轮检索结果校验的结构化回答 |
+| save_harness_output | rows | 本次写入的文件与来源凭据，授权前展示实际预览 |
 
-工具名、参数和结果都有结构定义；不提供浏览器直接调用工具的端点，执行必须经过 Agent 的工具网关。返回结果必须与原 call_id、name 对应；一个调用最多执行一次。lookup_course 的 source_id 不混入材料来源；TodoItem.source_id 必须是指定课程材料来源。
+工具名、参数和结果都有结构定义。不提供浏览器直接调用工具的端点，执行必须经过 Agent 的工具网关。返回结果必须与原 call_id、name 对应；一个调用最多执行一次。lookup_course 的 source_id 不混入材料来源；TodoItem.source_id 必须是指定课程材料来源。
 
-save_todos 与 remember_preference 需要逐次批准。审批对象的 call_id 对应 ToolCall.id，arguments 是不可变参数快照，按 tool_name 区分。批准之后仍要检查运行存活和课程工具权限。API 返回 approved 表示决定已记录，是否真正写入以匹配的 tool.completed.status=ok 和实际产物或偏好为准。
+save_todos、remember_preference 与 save_harness_output 需要逐次批准。审批对象的 call_id 对应 ToolCall.id，按 tool_name 解读 arguments。前两种冻结工具参数，第十一关冻结服务端生成的规则版本、输入标识、目标和正文预览。批准之后仍要检查运行存活和课程工具权限。API 返回 approved 表示决定已记录，是否真正写入以匹配的 tool.completed.status=ok 和实际产物或偏好为准。
 
 同一决定重复提交返回原 Approval；已决定后改成相反决定返回 409 APPROVAL_ALREADY_DECIDED。expired 返回 409 APPROVAL_EXPIRED，cancelled 返回 409 APPROVAL_INVALIDATED。到 expires_at 即失效，即使后台清理尚未运行也不得执行。
 
@@ -206,25 +211,30 @@ save_todos 与 remember_preference 需要逐次批准。审批对象的 call_id 
 
 ## 7. 提交、评分和证据
 
-POST /submissions 只接收 attempt_id、expected_attempt_revision 和 answers（课程版本由 Attempt 推导），客户端不能传分数、通过状态、工具执行记录或 Submission.evidence；ReflectionAnswers.evidence 是待服务端核验的消息引用，不是客户端生成的评分证据。运行/授权/重置未结束时返回 409 ATTEMPT_BUSY，冻结证据与新运行启动共用实验锁。先校验本关答案结构及选项，再创建本次快照；复制中途、评分或记录写入失败时清理本次未发布快照，不清理已有提交目录。
+POST /submissions 接收 attempt_id、expected_attempt_revision、answers，按课程版本和运行模式附带 assessment、learning_reflection。课程版本由 Attempt 推导。客户端不能传分数、通过状态、工具执行记录或 Submission.evidence；ReflectionAnswers.evidence 是待服务端核验的消息引用，不是客户端生成的评分证据。运行/授权/重置未结束时返回 409 ATTEMPT_BUSY，冻结证据与新运行启动共用实验锁。先校验本关答案结构及选项，再创建本次快照；复制中途、评分或记录写入失败时清理本次未发布快照，不清理已有提交目录。
 
 | 关卡 | answers | 后端必要检查 |
 | --- | --- | --- |
+| 01-task / 1.3.0 | BriefReflectionAnswers | 两轮完成、要求与判断有据，正式模式还需模型内容项通过 |
+| 01-task / 1.2.0 | ReflectionAnswers | 四步复盘及正式模型核对 |
 | 01-task / 1.1.0 | ReflectionAnswers，kind=reflection | 两轮完成及顺序、新增要求、消息原文及码点偏移、版本化变式判断 |
 | 01-task / 1.0.0 | question_id、option_id | 保留旧 choice：同一 Attempt 两次不同指令的完成运行，理解题正确 |
 | 02-context | facts 列表，每项 task_id、due_date、source_id | 指定资料实际成功读取，必要事实与来源准确 |
 | 03-tools | course_id、session_date、room | 目标课程参数查询成功，信息核对准确 |
 | 04-permission | `{}` | 拒绝未写入，后续批准写入，清单日期/来源与两项任务正确 |
+| 05-planning | activity_review | 查空档、遇到变更、修订并按正确顺序预演 |
+| 06-memory | activity_review | 批准保存、跨会话使用、删除后再核实 |
+| 07–11 | activity_review | [与活动版本一致的客观证据和一句判断](workshops.md) |
 
 第四关的有效拒绝必须发生在关联当前产物的成功保存请求之前；先批准后拒绝不能通过。跨 Run 按当前 SQLite 存储的事件追加顺序判断，不比较不同 Run 的局部 seq，也不依赖时间戳唯一；内部顺序不作为额外 API 字段暴露。已冻结的旧提交不重新评分。
 
 各关仅接受该关的答案结构，不能利用 Answers 联合类型提交其他关格式。未知字段、缺字段、重复 task_id 或非法选项 ID 返回 422 VALIDATION_ERROR；合法但答错的值返回 201 Submission，规则 passed=false，而不是 HTTP 错误。
 
-每条规则给出 rule_id、passed、required、message、evidence_refs。必要规则全部满足时 evaluation_passed=true。**passed = (mode == live) AND evaluation_passed**；demo 可以显示“演示检查通过”，但 passed 永远 false，Attempt.progress 不能成为 completed。正式完成状态按同一 lesson_id+lesson_version 的真实通过提交汇总，课程升级后不会自动继承新版完成。
+每条规则给出 rule_id、passed、required、message、evidence_refs。启用模型验收的正式提交还需模型必要项全部通过，才有 evaluation_passed=true。**passed = (mode == live) AND evaluation_passed**；demo 可以显示“演示检查通过”，但 passed 永远 false，Attempt.progress 不能成为 completed。正式完成状态按同一 lesson_id+lesson_version 的真实通过提交汇总，课程升级后不会自动继承新版完成。
 
 真实成绩只允许同一 Attempt 的真实运行证据；第一关的两次运行必须 completed 且指令去掉首尾空白后不同。规则检查真实读取/查询结果、授权状态及冻结产物，不用 Agent 自述替代执行证据，不以中文字符串完全匹配评分。规则必需项全部通过后，Attempt.progress 保持 completed；后续失败提交不撤回已获得完成状态，但 latest_submission_id 仍更新。
 
-evidence_refs 是本次 Submission.evidence 中的 ID：event 引用已持久化且不可变的 run_id+event_seq；file 引用提交快照的 FileInfo；answer 保存作答；inspection 保存拒绝前后/产物一致性检查。所有引用必须可解析且归属本实训，引用事件和文件禁止原地修改。缺证据时返回规则不通过，不能伪造引用。
+evidence_refs 是本次 Submission.evidence 中的 ID：event 引用已持久化且不可变的 run_id+event_seq；file 引用提交快照的 FileInfo；answer 保存作答；inspection 保存拒绝前后/产物一致性检查，activity 保存提交时的活动快照。所有引用必须可解析且归属本实训，引用事件和文件禁止原地修改。缺证据时返回规则不通过，不能伪造引用。
 
 导入和程序内发布都校验课程 manifest、非空导读、至少一条必需规则，以及 evaluator 与答案表单/题目选项/事实来源/课程的匹配；无效配置拒绝发布。Markdown 与 JSON 都校验快照哈希和事实；产物顺序/自然表达不作硬失败条件。文件内容被修改后必须重新提交生成新 Submission；旧成绩、规则版本和证据不变。
 
@@ -285,7 +295,7 @@ AnswerForm、ToolCall、Evidence 和 StoredEvent 的 discriminator.mapping 显�
 - 按 run_id 唯一保存、校验并脱敏；缓存优先于配置检查，删除配置/重启后仍可读。不同幂等键并发也受全局执行槽保护，不会重复请求。生成期间配置不可变更。
 - TIPS_INVALID / 422：服务商未返回约定 JSON，未保存，可手动重试。MODEL_AUTH_FAILED / 401、MODEL_TIMEOUT / 504、MODEL_UNAVAILABLE / 503 为净化错误。重试可能再次产生费用。
 - TIPS_UNCERTAIN / 409：持久待处理标记因进程中断未结束，为避免重复扣费不自动再次生成；已有成功结果始终可读。
-- Tips 用于帮助练习，正式验收独立执行。第五、六关终态根据本轮记录显示固定的核对提示，`profile_id` 与 `model` 为 null，模型调用次数为 0。旧版第五关缓存及幂等重放返回同一份本地提示，新导出的学习摘要也采用这份提示。其他关卡的模型用量在 RunTips.usage 单列。
+- Tips 用于帮助练习，正式验收独立执行。第五至十一关终态根据本轮记录显示固定的核对提示，`profile_id` 与 `model` 为 null，模型调用次数为 0。旧版第五关缓存及幂等重放返回同一份本地提示，新导出的学习摘要也采用这份提示。其他关卡的模型用量在 RunTips.usage 单列。
 
 2026-10-23 补充：Tips 界面不显示单独的依据段落。新生成仅要求 assessment、gaps、next_steps；为兼容既有 RunTips 响应，evidence 字段保留，新结果固定为空数组。服务商额外返回的依据会丢弃，旧缓存仍可读但不显示该部分。
 
@@ -404,7 +414,7 @@ Tips 缓存保留生成时快照：后续编辑草稿或再次提交不自动刷
 Tips 内部上下文按公开表单实际字段生成：facts 提供 tasks/sources，其他表单提供已有 prompt；不假定所有类型都有 prompt。修复第二关新旧版本生成 Tips 的 INTERNAL_ERROR。HTTP 请求、响应、错误码与缓存语义不变；此次异常在调用模型前发生。新增覆盖五种表单、七个课程版本的回归。简版答案结构样例见 examples/http.json 的 brief-reflection-answer。
 
 
-### 第二至六关的作答草稿
+### 第二至十一关的作答草稿
 
 同一 GET/PUT 接口按 attempt_id 读取和保存。请求使用独立的草稿修订号和当前实训修订号，详细请求见 [HTTP 样例](examples/http.json) 中的 `partial-facts-draft`、`partial-course-draft`、`partial-artifact-draft`。
 
@@ -413,6 +423,6 @@ Tips 内部上下文按公开表单实际字段生成：facts 提供 tasks/sourc
 | facts | facts 以课件 task_id 为键，每个已编辑的条目包含 due_date 和 source_id。只填写一个字段时，另一个可为空字符串。 |
 | course | session_date 与 room 均可留空。 |
 | artifact | 保存学生的核对说明。 |
-| activity_review | 保存第五、六关的一句话核对说明。 |
+| activity_review | 保存第五至十一关的一句话核对说明。 |
 
 以上快照都带 learning_reflection，可为空，最多 6000 字符。草稿只保存学生填写的内容，正式提交按原课程版本要求单独授权。读失败或修订号冲突时，客户端可下载本页填写并主动重读。

@@ -43,6 +43,7 @@ function LessonContent({
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [demo, setDemo] = useState(false);
+  const [needsModel, setNeedsModel] = useState<boolean | null>(null);
   const action = useAction();
   const [latestVersion, setLatestVersion] = useState<string | null>(null);
   function load() {
@@ -64,6 +65,26 @@ function LessonContent({
     });
   }
   useEffect(load, [id, version]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void api<Schema["ProfileList"]>("/model-profiles", {
+      signal: controller.signal,
+    })
+      .then(({ items }) => {
+        if (!controller.signal.aborted)
+          setNeedsModel(
+            !items.some(
+              (p) =>
+                p.credential_status === "configured" &&
+                p.connection_check.status === "passed",
+            ),
+          );
+      })
+      .catch(() => {
+        /* The free introduction stays available offline. */
+      });
+    return () => controller.abort();
+  }, [profile]);
   function start(mode: "live" | "demo") {
     void action.act(async () => {
       if (!lesson) return;
@@ -115,7 +136,9 @@ function LessonContent({
               <span className="reading-tag">
                 <BookOpen size={16} /> 花一点时间，先认识这件事
               </span>
-              <Markdown text={lesson.intro_markdown} />
+              <Markdown
+                text={lesson.intro_markdown.replace(/^# [^\r\n]*\r?\n+/, "")}
+              />
             </article>
             <aside className="intro-aside">
               <section className="panel">
@@ -130,7 +153,9 @@ function LessonContent({
                   ))}
                 </ul>
                 <p className="muted small">
-                  正式完成以实训提交后的后端验收为准。
+                  {lesson.assessment_policy
+                    ? "正式通关需要完成操作，并用自己的话解释核对结果。"
+                    : "这份旧版实训沿用创建时的验收标准。"}
                 </p>
                 {recent ? (
                   <Link
@@ -171,14 +196,25 @@ function LessonContent({
                   </button>
                 )}
               </section>
-              <div className="intro-tip">
-                <strong>还没有 API Key？</strong>
-                <p>
-                  可以先开始实训、查看任务，再前往模型设置。无需把 Key
-                  发给任何人。
-                </p>
-                <Link href="/settings">查看模型设置 →</Link>
-              </div>
+              {needsModel && (
+                <div className="intro-tip">
+                  <strong>第一次设置模型？</strong>
+                  <p>
+                    先读任务也可以。正式发送前，用自己的 API Key
+                    选好模型并检查连接。
+                  </p>
+                  <Link
+                    href={
+                      version
+                        ? "/settings"
+                        : "/settings?returnTo=" +
+                          encodeURIComponent("/lessons/" + id)
+                    }
+                  >
+                    查看模型设置 →
+                  </Link>
+                </div>
+              )}
             </aside>
           </div>
         </>

@@ -1,0 +1,66 @@
+{
+  "schema_version": "0.1.0",
+  "id": "11-engineering",
+  "version": "1.0.0",
+  "order": 11,
+  "title": "设计并验证自用的简易 Harness",
+  "description": "为常做的小事定一套规则。换两份输入，验证缺项会停、补齐能继续、每次保存都要你同意。",
+  "objectives": [
+    "把会变化的材料与可以复用的工作规则分开。",
+    "用完整和缺项两种输入检验权限、暂停、恢复和结果。"
+  ],
+  "intro_file": "intro.md",
+  "task_file": "task.md",
+  "completion_criteria": [
+    "保存一版能反复使用的规则，完成 A 的独立写入和读回。",
+    "重开同一版，B 缺项时没有写入，补充后另行批准并核对。",
+    "比较两次产物及出处，解释暂停和恢复。"
+  ],
+  "initial_files": [
+    {
+      "id": "design-examples",
+      "title": "两组练习材料 · 可替换",
+      "path": "materials/design-examples.md",
+      "media_type": "text/markdown"
+    }
+  ],
+  "allowed_tools": [
+    "save_harness_output"
+  ],
+  "settings_policy": {
+    "editable_fields": [],
+    "defaults": {
+      "system_instruction": "只整理本次输入，逐格复制值到规定的输出栏。调用 save_harness_output 提交一次待批准的预览。不得虚构或改写值。拒绝或执行失败即停止，本轮不再调用。",
+      "temperature": 0.2
+    }
+  },
+  "answer_form": {
+    "kind": "activity_review",
+    "prompt": "第二份材料触发了哪条规则？你从哪里确认补充后用的是新资料和新的批准？"
+  },
+  "limits": {
+    "max_model_calls": 10,
+    "execution_timeout_seconds": 120,
+    "approval_timeout_seconds": 600
+  },
+  "rules": [
+    {
+      "id": "harness-reusable",
+      "required": true,
+      "message": "同版规则可重开，完整输入与缺项恢复各自有独立的批准、文件和读回记录。",
+      "evaluator": "harness_reusable",
+      "params": {}
+    }
+  ],
+  "assessment_policy": {
+    "kind": "model",
+    "rubric_version": "1.4.0",
+    "criteria": [
+      {
+        "id": "engineering-understanding",
+        "title": "能用第二份输入验证自己的设计",
+        "description": "结合自己的必填项、实际暂停、补充来源和独立写入或读回结果，说明同一版设计在不同输入下如何工作。不得只摘抄规则。"
+      }
+    ]
+  }
+}

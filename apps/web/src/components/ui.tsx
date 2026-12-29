@@ -41,6 +41,7 @@ export function Shell({ children }: { children: ReactNode }) {
               label: "探索课程",
               active:
                 path === "/" ||
+                path === "/roadmap" ||
                 path.startsWith("/lessons") ||
                 path.startsWith("/practice"),
             },

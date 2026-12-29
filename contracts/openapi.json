@@ -1124,7 +1124,7 @@
       "post": {
         "operationId": "createRun",
         "summary": "启动一轮运行；模式从 Attempt 继承",
-        "description": "第 06 关需提交当前 MemoryActivity.revision。缺少 expected_activity_revision 时返回 422，活动版本已变化时返回 409 REVISION_CONFLICT。",
+        "description": "第 06–11 关须传当前活动版本，缺少时返回 422，过期返回 409。第 09 关须单独确认本轮最多三次角色调用。",
         "tags": [
           "runs"
         ],
@@ -3208,7 +3208,11 @@
                 "save_todos",
                 "propose_plan",
                 "remember_preference",
-                "arrange_memory_todos"
+                "arrange_memory_todos",
+                "query_calendar",
+                "search_passages",
+                "answer_with_sources",
+                "save_harness_output"
               ]
             },
             "maxItems": 4
@@ -3750,6 +3754,18 @@
           },
           {
             "$ref": "#/components/schemas/ArrangeMemoryTodosCall"
+          },
+          {
+            "$ref": "#/components/schemas/QueryCalendarCall"
+          },
+          {
+            "$ref": "#/components/schemas/SearchPassagesCall"
+          },
+          {
+            "$ref": "#/components/schemas/AnswerWithSourcesCall"
+          },
+          {
+            "$ref": "#/components/schemas/SaveHarnessOutputCall"
           }
         ],
         "discriminator": {
@@ -3761,7 +3777,11 @@
             "save_todos": "#/components/schemas/SaveTodosCall",
             "propose_plan": "#/components/schemas/ProposePlanCall",
             "remember_preference": "#/components/schemas/RememberPreferenceCall",
-            "arrange_memory_todos": "#/components/schemas/ArrangeMemoryTodosCall"
+            "arrange_memory_todos": "#/components/schemas/ArrangeMemoryTodosCall",
+            "query_calendar": "#/components/schemas/QueryCalendarCall",
+            "search_passages": "#/components/schemas/SearchPassagesCall",
+            "answer_with_sources": "#/components/schemas/AnswerWithSourcesCall",
+            "save_harness_output": "#/components/schemas/SaveHarnessOutputCall"
           }
         }
       },
@@ -3772,6 +3792,9 @@
           },
           {
             "$ref": "#/components/schemas/RememberPreferenceApproval"
+          },
+          {
+            "$ref": "#/components/schemas/SaveHarnessOutputApproval"
           }
         ]
       },
@@ -3808,7 +3831,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 2147483647,
-            "description": "第 06 关必填，使用页面所显示记忆活动的 revision，将本轮运行绑定到当前会话及偏好状态。"
+            "description": "第 06–11 关使用当前实训活动的 revision，绑定发送时看到的记录。"
           },
           "profile_id": {
             "anyOf": [
@@ -3825,6 +3848,11 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 10000
+          },
+          "role_consent": {
+            "type": "boolean",
+            "const": true,
+            "description": "只用于第 09 关，学生确认本轮最多三次角色调用。"
           }
         },
         "required": [
@@ -3886,6 +3914,9 @@
           },
           "memory": {
             "$ref": "#/components/schemas/MemorySnapshot"
+          },
+          "workshop": {
+            "$ref": "#/components/schemas/WorkshopSnapshot"
           }
         },
         "required": [
@@ -5214,7 +5245,11 @@
               "save_todos",
               "propose_plan",
               "remember_preference",
-              "arrange_memory_todos"
+              "arrange_memory_todos",
+              "query_calendar",
+              "search_passages",
+              "answer_with_sources",
+              "save_harness_output"
             ]
           },
           "status": {
@@ -5278,6 +5313,21 @@
           },
           {
             "$ref": "#/components/schemas/DeniedMemoryResult"
+          },
+          {
+            "$ref": "#/components/schemas/QueryCalendarResult"
+          },
+          {
+            "$ref": "#/components/schemas/SearchPassagesResult"
+          },
+          {
+            "$ref": "#/components/schemas/AnswerWithSourcesResult"
+          },
+          {
+            "$ref": "#/components/schemas/SaveHarnessOutputResult"
+          },
+          {
+            "$ref": "#/components/schemas/DeniedHarnessResult"
           }
         ]
       },
@@ -6782,6 +6832,11 @@
                 "type": "null"
               }
             ]
+          },
+          "next_review_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "第 11 关当前设计的本机复用提醒。只在启用并核对后返回，不触发模型或通知。"
           }
         },
         "required": [
@@ -7584,13 +7639,33 @@
           },
           {
             "$ref": "#/components/schemas/MemoryActivity"
+          },
+          {
+            "$ref": "#/components/schemas/ConnectorsActivity"
+          },
+          {
+            "$ref": "#/components/schemas/RetrievalActivity"
+          },
+          {
+            "$ref": "#/components/schemas/CollaborationActivity"
+          },
+          {
+            "$ref": "#/components/schemas/SchedulingActivity"
+          },
+          {
+            "$ref": "#/components/schemas/HarnessActivity"
           }
         ],
         "discriminator": {
           "propertyName": "kind",
           "mapping": {
             "planning": "#/components/schemas/PlanningActivity",
-            "memory": "#/components/schemas/MemoryActivity"
+            "memory": "#/components/schemas/MemoryActivity",
+            "connectors": "#/components/schemas/ConnectorsActivity",
+            "retrieval": "#/components/schemas/RetrievalActivity",
+            "collaboration": "#/components/schemas/CollaborationActivity",
+            "scheduling": "#/components/schemas/SchedulingActivity",
+            "harness": "#/components/schemas/HarnessActivity"
           }
         }
       },
@@ -7601,6 +7676,21 @@
           },
           {
             "$ref": "#/components/schemas/MemoryActionRequest"
+          },
+          {
+            "$ref": "#/components/schemas/ConnectorsActionRequest"
+          },
+          {
+            "$ref": "#/components/schemas/RetrievalActionRequest"
+          },
+          {
+            "$ref": "#/components/schemas/CollaborationActionRequest"
+          },
+          {
+            "$ref": "#/components/schemas/SchedulingActionRequest"
+          },
+          {
+            "$ref": "#/components/schemas/HarnessActionRequest"
           }
         ]
       },
@@ -8213,6 +8303,2757 @@
               }
             }
           }
+        ]
+      },
+      "CalendarEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "const": "course-report"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "room": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "starts_at",
+          "room"
+        ]
+      },
+      "CalendarReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "receipt_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "grant_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "adapter": {
+            "type": "string",
+            "enum": [
+              "api",
+              "mcp"
+            ]
+          },
+          "event": {
+            "$ref": "#/components/schemas/CalendarEvent"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 70
+            },
+            "maxItems": 5,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "receipt_id",
+          "grant_id",
+          "run_id",
+          "adapter",
+          "event",
+          "steps"
+        ]
+      },
+      "QueryCalendarCall": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "const": "query_calendar"
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "const": "course-report"
+              }
+            },
+            "required": [
+              "event_id"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "arguments"
+        ]
+      },
+      "QueryCalendarResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "const": "query_calendar"
+          },
+          "status": {
+            "type": "string",
+            "const": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CalendarReceipt"
+          }
+        },
+        "required": [
+          "call_id",
+          "name",
+          "status",
+          "data"
+        ]
+      },
+      "ConnectorsState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "grant_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checked": {
+            "type": "boolean"
+          },
+          "adapter": {
+            "type": "string",
+            "enum": [
+              "api",
+              "mcp"
+            ]
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarReceipt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mcp_receipt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarReceipt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outage": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "grant_id",
+          "checked",
+          "adapter",
+          "receipt",
+          "mcp_receipt",
+          "outage"
+        ]
+      },
+      "ConnectorsActivity": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "connectors"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "state": {
+            "$ref": "#/components/schemas/ConnectorsState"
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+            },
+            "maxItems": 8,
+            "minItems": 0
+          },
+          "ready_to_submit": {
+            "type": "boolean"
+          },
+          "can_run": {
+            "type": "boolean"
+          },
+          "next_step": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 380
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "revision",
+          "state",
+          "evidence_refs",
+          "ready_to_submit",
+          "can_run",
+          "next_step",
+          "notice"
+        ]
+      },
+      "ConnectorsActionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "action": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "connect_calendar"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "read",
+                      "deny"
+                    ]
+                  },
+                  "adapter": {
+                    "type": "string",
+                    "const": "api"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "scope",
+                  "adapter"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "check_calendar"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "disconnect_calendar"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "try_mcp"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "use_api"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "simulate_outage"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "expected_revision",
+          "action"
+        ]
+      },
+      "RetrievedPassage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "passage_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "source_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 70
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "section": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 90
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800
+          },
+          "context": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "passage_id",
+          "source_id",
+          "version",
+          "title",
+          "section",
+          "text",
+          "context",
+          "score"
+        ]
+      },
+      "PassageSearch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "index_version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 70
+          },
+          "passages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RetrievedPassage"
+            },
+            "maxItems": 3,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "query",
+          "index_version",
+          "passages"
+        ]
+      },
+      "SearchPassagesCall": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "const": "search_passages"
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "query": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 180
+              }
+            },
+            "required": [
+              "query"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "arguments"
+        ]
+      },
+      "SearchPassagesResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "const": "search_passages"
+          },
+          "status": {
+            "type": "string",
+            "const": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PassageSearch"
+          }
+        },
+        "required": [
+          "call_id",
+          "name",
+          "status",
+          "data"
+        ]
+      },
+      "SourceAnswer": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "type": "string",
+            "enum": [
+              "booking",
+              "visitors"
+            ]
+          },
+          "conclusion": {
+            "type": "string",
+            "enum": [
+              "specified",
+              "insufficient"
+            ]
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 999
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "working_days",
+              "days",
+              "people",
+              "unknown"
+            ]
+          },
+          "passage_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+            },
+            "maxItems": 3,
+            "minItems": 0
+          },
+          "follow_up": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 200
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "passages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RetrievedPassage"
+            },
+            "maxItems": 3,
+            "minItems": 0
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "index_version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 70
+          }
+        },
+        "required": [
+          "question",
+          "conclusion",
+          "amount",
+          "unit",
+          "passage_ids",
+          "follow_up",
+          "run_id",
+          "passages",
+          "query",
+          "index_version"
+        ]
+      },
+      "AnswerWithSourcesCall": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "const": "answer_with_sources"
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "question": {
+                "type": "string",
+                "enum": [
+                  "booking",
+                  "visitors"
+                ]
+              },
+              "conclusion": {
+                "type": "string",
+                "enum": [
+                  "specified",
+                  "insufficient"
+                ]
+              },
+              "amount": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 999
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "working_days",
+                  "days",
+                  "people",
+                  "unknown"
+                ]
+              },
+              "passage_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+                },
+                "maxItems": 3,
+                "minItems": 0
+              },
+              "follow_up": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "question",
+              "conclusion",
+              "amount",
+              "unit",
+              "passage_ids",
+              "follow_up"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "arguments"
+        ]
+      },
+      "AnswerWithSourcesResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "const": "answer_with_sources"
+          },
+          "status": {
+            "type": "string",
+            "const": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SourceAnswer"
+          }
+        },
+        "required": [
+          "call_id",
+          "name",
+          "status",
+          "data"
+        ]
+      },
+      "RetrievalState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "booking": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visitors": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verified_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "searches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PassageSearch"
+            },
+            "maxItems": 6,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "booking",
+          "visitors",
+          "verified_id",
+          "searches"
+        ]
+      },
+      "RetrievalActivity": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "retrieval"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "state": {
+            "$ref": "#/components/schemas/RetrievalState"
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+            },
+            "maxItems": 8,
+            "minItems": 0
+          },
+          "ready_to_submit": {
+            "type": "boolean"
+          },
+          "can_run": {
+            "type": "boolean"
+          },
+          "next_step": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 380
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "revision",
+          "state",
+          "evidence_refs",
+          "ready_to_submit",
+          "can_run",
+          "next_step",
+          "notice"
+        ]
+      },
+      "RetrievalActionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "action": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "verify_passage"
+                  },
+                  "passage_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "passage_id"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "expected_revision",
+          "action"
+        ]
+      },
+      "RoleStage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "review",
+              "revision"
+            ]
+          },
+          "previous_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+            },
+            "maxItems": 2,
+            "minItems": 0
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "id",
+          "run_id",
+          "role",
+          "previous_id",
+          "source_ids",
+          "text"
+        ]
+      },
+      "CollaborationState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "with_source": {
+            "type": "boolean"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleStage"
+            },
+            "maxItems": 3,
+            "minItems": 0
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "with_source",
+          "stages",
+          "run_id",
+          "finished"
+        ]
+      },
+      "CollaborationActivity": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "collaboration"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "state": {
+            "$ref": "#/components/schemas/CollaborationState"
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+            },
+            "maxItems": 8,
+            "minItems": 0
+          },
+          "ready_to_submit": {
+            "type": "boolean"
+          },
+          "can_run": {
+            "type": "boolean"
+          },
+          "next_step": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 380
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "revision",
+          "state",
+          "evidence_refs",
+          "ready_to_submit",
+          "can_run",
+          "next_step",
+          "notice"
+        ]
+      },
+      "CollaborationActionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "action": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "set_review_source"
+                  },
+                  "with_source": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "with_source"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "expected_revision",
+          "action"
+        ]
+      },
+      "DeliveryAttempt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "temporary",
+              "permanent",
+              "receipt_lost",
+              "delivered",
+              "reconciled",
+              "replayed",
+              "manual"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        },
+        "required": [
+          "at",
+          "result",
+          "message"
+        ]
+      },
+      "Occurrence": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "schedule_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "scheduled_at_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "retry_wait",
+              "delivered",
+              "stopped",
+              "needs_review"
+            ]
+          },
+          "next_retry": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tries": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "replays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "log": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryAttempt"
+            },
+            "maxItems": 10,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "id",
+          "schedule_id",
+          "scheduled_at_utc",
+          "status",
+          "next_retry",
+          "tries",
+          "replays",
+          "log"
+        ]
+      },
+      "PracticeMail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "occurrence_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "delivered_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "occurrence_id",
+          "delivered_at",
+          "content"
+        ]
+      },
+      "ScheduleDraft": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run_id",
+          "content",
+          "valid"
+        ]
+      },
+      "ScheduleGrant": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "fault": {
+            "type": "string",
+            "enum": [
+              "temporary",
+              "persistent",
+              "permanent",
+              "receipt_lost"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "const": "practice_inbox"
+          },
+          "zone": {
+            "type": "string",
+            "const": "Asia/Shanghai"
+          },
+          "weekly": {
+            "type": "string",
+            "const": "Monday 08:00"
+          },
+          "empty_at_start": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "run_id",
+          "content",
+          "fault",
+          "scope",
+          "zone",
+          "weekly",
+          "empty_at_start"
+        ]
+      },
+      "SchedulingState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleGrant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clock": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "occurrences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Occurrence"
+            },
+            "maxItems": 12,
+            "minItems": 0
+          },
+          "inbox": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeMail"
+            },
+            "maxItems": 12,
+            "minItems": 0
+          },
+          "can_restore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "draft",
+          "schedule",
+          "clock",
+          "occurrences",
+          "inbox"
+        ]
+      },
+      "SchedulingActivity": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "scheduling"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "state": {
+            "$ref": "#/components/schemas/SchedulingState"
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+            },
+            "maxItems": 8,
+            "minItems": 0
+          },
+          "ready_to_submit": {
+            "type": "boolean"
+          },
+          "can_run": {
+            "type": "boolean"
+          },
+          "next_step": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 380
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "revision",
+          "state",
+          "evidence_refs",
+          "ready_to_submit",
+          "can_run",
+          "next_step",
+          "notice"
+        ]
+      },
+      "SchedulingActionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "action": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "arm_schedule"
+                  },
+                  "run_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+                  },
+                  "fault": {
+                    "type": "string",
+                    "enum": [
+                      "temporary",
+                      "persistent",
+                      "permanent",
+                      "receipt_lost"
+                    ]
+                  },
+                  "confirm": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "kind",
+                  "run_id",
+                  "fault",
+                  "confirm"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "advance_clock"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "replay_occurrence"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "resume_delivery"
+                  },
+                  "confirmed": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "kind",
+                  "confirmed"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "disarm_schedule"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "restore_schedule"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "expected_revision",
+          "action"
+        ]
+      },
+      "HarnessField": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 22,
+            "pattern": "^[^\\r\\n|]+$"
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 22,
+            "pattern": "^[^\\r\\n|]+$"
+          },
+          "required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "output",
+          "required"
+        ]
+      },
+      "HarnessConfig": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "pattern": "^[^\\r\\n|]+$"
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180,
+            "pattern": "^[^\\r\\n|]+$"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HarnessField"
+            },
+            "maxItems": 6,
+            "minItems": 2
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "table",
+              "list"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "notice",
+              "notes",
+              "custom"
+            ]
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "sources",
+              "order"
+            ]
+          },
+          "recovery": {
+            "type": "string",
+            "enum": [
+              "retry_after_check",
+              "stop_for_review"
+            ]
+          },
+          "approval": {
+            "type": "string",
+            "const": "each_write"
+          },
+          "missing": {
+            "type": "string",
+            "const": "ask"
+          },
+          "extras": {
+            "$ref": "#/components/schemas/HarnessExtras"
+          }
+        },
+        "required": [
+          "name",
+          "purpose",
+          "fields",
+          "format",
+          "source",
+          "check",
+          "recovery",
+          "approval",
+          "missing"
+        ]
+      },
+      "HarnessRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 22,
+            "pattern": "^[^\\r\\n|]+$"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 250,
+            "pattern": "^[^\\r\\n|]+$"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ]
+      },
+      "HarnessWritePreview": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "case": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "personal"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "preview": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "case",
+          "version",
+          "destination",
+          "preview"
+        ]
+      },
+      "HarnessReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/FileInfo"
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "call_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "case_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "preview": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "file",
+          "run_id",
+          "call_id",
+          "case_id",
+          "version",
+          "preview"
+        ]
+      },
+      "SaveHarnessOutputCall": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "const": "save_harness_output"
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "rows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/HarnessRow"
+                },
+                "maxItems": 6,
+                "minItems": 1
+              }
+            },
+            "required": [
+              "rows"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "arguments"
+        ]
+      },
+      "SaveHarnessOutputResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "const": "save_harness_output"
+          },
+          "status": {
+            "type": "string",
+            "const": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/HarnessReceipt"
+          }
+        },
+        "required": [
+          "call_id",
+          "name",
+          "status",
+          "data"
+        ]
+      },
+      "SaveHarnessOutputApproval": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "call_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "tool_name": {
+            "type": "string",
+            "const": "save_harness_output"
+          },
+          "arguments": {
+            "$ref": "#/components/schemas/HarnessWritePreview"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "denied",
+              "expired",
+              "cancelled"
+            ]
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "approve",
+                  "deny"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "run_id",
+          "call_id",
+          "tool_name",
+          "arguments",
+          "status",
+          "decision",
+          "created_at",
+          "expires_at",
+          "decided_at"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "pending"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decision": {
+                  "type": "null"
+                },
+                "decided_at": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "approved"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decision": {
+                  "type": "string",
+                  "const": "approve"
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "denied"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decision": {
+                  "type": "string",
+                  "const": "deny"
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "expired"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decision": {
+                  "type": "null"
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "cancelled"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decision": {
+                  "type": "null"
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "DeniedHarnessResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "const": "save_harness_output"
+          },
+          "status": {
+            "type": "string",
+            "const": "denied"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "call_id",
+          "name",
+          "status",
+          "data"
+        ]
+      },
+      "HarnessCase": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "case": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "personal"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "initial": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 250,
+              "pattern": "^[^\\r\\n|]*$"
+            },
+            "maxItems": 6,
+            "minItems": 2
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 250,
+              "pattern": "^[^\\r\\n|]*$"
+            },
+            "maxItems": 6,
+            "minItems": 2
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "maxItems": 6,
+            "minItems": 0
+          },
+          "supplemented": {
+            "type": "boolean"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "clean_pause": {
+            "type": "boolean"
+          },
+          "reopened": {
+            "type": "boolean"
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HarnessReceipt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checked": {
+            "type": "boolean"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "blocked": {
+            "type": "boolean"
+          },
+          "via_instance": {
+            "type": "boolean"
+          },
+          "source_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 3000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_lines": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxItems": 6,
+            "minItems": 0
+          },
+          "reviewed": {
+            "type": "boolean"
+          },
+          "paused_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resumed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "case",
+          "version",
+          "initial",
+          "values",
+          "missing",
+          "supplemented",
+          "paused",
+          "clean_pause",
+          "reopened",
+          "receipt",
+          "checked",
+          "failure",
+          "blocked",
+          "via_instance"
+        ]
+      },
+      "HarnessVersion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "pattern": "^[^\\r\\n|]+$"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "version",
+          "name",
+          "created_at"
+        ]
+      },
+      "HarnessInstance": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "stopped",
+              "unavailable"
+            ]
+          },
+          "release_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "artifact": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "restarts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "version",
+          "status",
+          "release_id",
+          "verified",
+          "artifact",
+          "restarts"
+        ]
+      },
+      "HarnessState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HarnessConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HarnessVersion"
+            },
+            "maxItems": 30,
+            "minItems": 0
+          },
+          "cases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HarnessCase"
+            },
+            "maxItems": 3,
+            "minItems": 0
+          },
+          "current_case": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B",
+                  "personal"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reopened": {
+            "type": "boolean"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HarnessInstance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_review_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "version",
+          "config",
+          "versions",
+          "cases",
+          "current_case",
+          "reopened",
+          "instance"
+        ]
+      },
+      "HarnessActivity": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "harness"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "state": {
+            "$ref": "#/components/schemas/HarnessState"
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+            },
+            "maxItems": 8,
+            "minItems": 0
+          },
+          "ready_to_submit": {
+            "type": "boolean"
+          },
+          "can_run": {
+            "type": "boolean"
+          },
+          "next_step": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 380
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "revision",
+          "state",
+          "evidence_refs",
+          "ready_to_submit",
+          "can_run",
+          "next_step",
+          "notice"
+        ]
+      },
+      "HarnessActionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "action": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "save_harness"
+                  },
+                  "config": {
+                    "$ref": "#/components/schemas/HarnessConfig"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "config"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "reopen_harness"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "kind",
+                  "version"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "prepare_input"
+                  },
+                  "case": {
+                    "type": "string",
+                    "enum": [
+                      "A",
+                      "B",
+                      "personal"
+                    ]
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 250,
+                      "pattern": "^[^\\r\\n|]*$"
+                    },
+                    "maxItems": 6,
+                    "minItems": 2
+                  },
+                  "source_text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 3000
+                  }
+                },
+                "required": [
+                  "kind",
+                  "case",
+                  "values"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "supplement_input"
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 250,
+                      "pattern": "^[^\\r\\n|]*$"
+                    },
+                    "maxItems": 6,
+                    "minItems": 2
+                  }
+                },
+                "required": [
+                  "kind",
+                  "values"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "check_output"
+                  },
+                  "case": {
+                    "type": "string",
+                    "enum": [
+                      "A",
+                      "B",
+                      "personal"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "case"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "acknowledge_failure"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "revise_input"
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 250,
+                      "pattern": "^[^\\r\\n|]*$"
+                    },
+                    "maxItems": 6,
+                    "minItems": 2
+                  },
+                  "source_text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 3000
+                  }
+                },
+                "required": [
+                  "kind",
+                  "values"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "deploy_release"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "kind",
+                  "version"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "restart_instance"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "stop_instance"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "probe_instance"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "instance_input"
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 250,
+                      "pattern": "^[^\\r\\n|]*$"
+                    },
+                    "maxItems": 6,
+                    "minItems": 2
+                  },
+                  "source_text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 3000
+                  }
+                },
+                "required": [
+                  "kind",
+                  "values"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "review_input"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "expected_revision",
+          "action"
+        ]
+      },
+      "WorkshopSnapshot": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "connectors",
+              "retrieval",
+              "collaboration",
+              "scheduling",
+              "harness"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "case_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role_consent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "revision",
+          "version",
+          "case_id",
+          "role_consent"
+        ]
+      },
+      "HarnessExtras": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "locate": {
+            "type": "boolean"
+          },
+          "review": {
+            "type": "boolean"
+          },
+          "weekly": {
+            "type": "boolean"
+          },
+          "reminder": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[^\\r\\n|]+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "locate",
+          "review",
+          "weekly",
+          "reminder"
         ]
       }
     }

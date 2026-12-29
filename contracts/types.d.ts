@@ -276,7 +276,7 @@ export interface paths {
         put?: never;
         /**
          * 启动一轮运行；模式从 Attempt 继承
-         * @description 第 06 关需提交当前 MemoryActivity.revision。缺少 expected_activity_revision 时返回 422，活动版本已变化时返回 409 REVISION_CONFLICT。
+         * @description 第 06–11 关须传当前活动版本，缺少时返回 422，过期返回 409。第 09 关须单独确认本轮最多三次角色调用。
          */
         post: operations["createRun"];
         delete?: never;
@@ -811,7 +811,7 @@ export interface components {
             task_markdown: string;
             completion_criteria: string[];
             materials: components["schemas"]["MaterialInfo"][];
-            allowed_tools: ("list_materials" | "read_material" | "lookup_course" | "save_todos" | "propose_plan" | "remember_preference" | "arrange_memory_todos")[];
+            allowed_tools: ("list_materials" | "read_material" | "lookup_course" | "save_todos" | "propose_plan" | "remember_preference" | "arrange_memory_todos" | "query_calendar" | "search_passages" | "answer_with_sources" | "save_harness_output")[];
             settings_policy: components["schemas"]["SettingsPolicy"];
             answer_form: components["schemas"]["AnswerForm"];
             limits: {
@@ -933,8 +933,8 @@ export interface components {
                 items: components["schemas"]["TodoItem"][];
             };
         };
-        ToolCall: components["schemas"]["ListMaterialsCall"] | components["schemas"]["ReadMaterialCall"] | components["schemas"]["LookupCourseCall"] | components["schemas"]["SaveTodosCall"] | components["schemas"]["ProposePlanCall"] | components["schemas"]["RememberPreferenceCall"] | components["schemas"]["ArrangeMemoryTodosCall"];
-        Approval: components["schemas"]["SaveTodosApproval"] | components["schemas"]["RememberPreferenceApproval"];
+        ToolCall: components["schemas"]["ListMaterialsCall"] | components["schemas"]["ReadMaterialCall"] | components["schemas"]["LookupCourseCall"] | components["schemas"]["SaveTodosCall"] | components["schemas"]["ProposePlanCall"] | components["schemas"]["RememberPreferenceCall"] | components["schemas"]["ArrangeMemoryTodosCall"] | components["schemas"]["QueryCalendarCall"] | components["schemas"]["SearchPassagesCall"] | components["schemas"]["AnswerWithSourcesCall"] | components["schemas"]["SaveHarnessOutputCall"];
+        Approval: components["schemas"]["SaveTodosApproval"] | components["schemas"]["RememberPreferenceApproval"] | components["schemas"]["SaveHarnessOutputApproval"];
         ApprovalDecision: {
             /** @enum {string} */
             decision: "approve" | "deny";
@@ -942,10 +942,15 @@ export interface components {
         RunCreate: {
             attempt_id: string;
             expected_attempt_revision: number;
-            /** @description 第 06 关必填，使用页面所显示记忆活动的 revision，将本轮运行绑定到当前会话及偏好状态。 */
+            /** @description 第 06–11 关使用当前实训活动的 revision，绑定发送时看到的记录。 */
             expected_activity_revision?: number;
             profile_id: string | null;
             input_text: string;
+            /**
+             * @description 只用于第 09 关，学生确认本轮最多三次角色调用。
+             * @constant
+             */
+            role_consent?: true;
         };
         RunSnapshot: {
             settings: components["schemas"]["Settings"];
@@ -954,6 +959,7 @@ export interface components {
             profile_revision: number | null;
             model: string | null;
             memory?: components["schemas"]["MemorySnapshot"];
+            workshop?: components["schemas"]["WorkshopSnapshot"];
         };
         Usage: {
             input_tokens: number | null;
@@ -1283,7 +1289,7 @@ export interface components {
         FailedToolResult: {
             call_id: string;
             /** @enum {string} */
-            name: "list_materials" | "read_material" | "lookup_course" | "save_todos" | "propose_plan" | "remember_preference" | "arrange_memory_todos";
+            name: "list_materials" | "read_material" | "lookup_course" | "save_todos" | "propose_plan" | "remember_preference" | "arrange_memory_todos" | "query_calendar" | "search_passages" | "answer_with_sources" | "save_harness_output";
             /** @constant */
             status: "error";
             data: {
@@ -1291,7 +1297,7 @@ export interface components {
                 message: string;
             };
         };
-        ToolResult: components["schemas"]["ListMaterialsResult"] | components["schemas"]["ReadMaterialResult"] | components["schemas"]["LookupCourseResult"] | components["schemas"]["SaveTodosResult"] | components["schemas"]["DeniedToolResult"] | components["schemas"]["FailedToolResult"] | components["schemas"]["ProposePlanResult"] | components["schemas"]["RememberPreferenceResult"] | components["schemas"]["ArrangeMemoryTodosResult"] | components["schemas"]["DeniedMemoryResult"];
+        ToolResult: components["schemas"]["ListMaterialsResult"] | components["schemas"]["ReadMaterialResult"] | components["schemas"]["LookupCourseResult"] | components["schemas"]["SaveTodosResult"] | components["schemas"]["DeniedToolResult"] | components["schemas"]["FailedToolResult"] | components["schemas"]["ProposePlanResult"] | components["schemas"]["RememberPreferenceResult"] | components["schemas"]["ArrangeMemoryTodosResult"] | components["schemas"]["DeniedMemoryResult"] | components["schemas"]["QueryCalendarResult"] | components["schemas"]["SearchPassagesResult"] | components["schemas"]["AnswerWithSourcesResult"] | components["schemas"]["SaveHarnessOutputResult"] | components["schemas"]["DeniedHarnessResult"];
         ToolCompletedEvent: {
             /** @constant */
             schema_version: "0.1.0";
@@ -1630,6 +1636,11 @@ export interface components {
             updated_at: string;
             completed_run_count: number;
             latest_task_preview: string | null;
+            /**
+             * Format: date-time
+             * @description 第 11 关当前设计的本机复用提醒。只在启用并核对后返回，不触发模型或通知。
+             */
+            next_review_at?: string;
         };
         FactsDraftData: {
             /** @constant */
@@ -1801,8 +1812,8 @@ export interface components {
                 kind: "start_session" | "forget_preference";
             };
         };
-        AttemptActivity: components["schemas"]["PlanningActivity"] | components["schemas"]["MemoryActivity"];
-        AttemptActivityAction: components["schemas"]["PlanningActionRequest"] | components["schemas"]["MemoryActionRequest"];
+        AttemptActivity: components["schemas"]["PlanningActivity"] | components["schemas"]["MemoryActivity"] | components["schemas"]["ConnectorsActivity"] | components["schemas"]["RetrievalActivity"] | components["schemas"]["CollaborationActivity"] | components["schemas"]["SchedulingActivity"] | components["schemas"]["HarnessActivity"];
+        AttemptActivityAction: components["schemas"]["PlanningActionRequest"] | components["schemas"]["MemoryActionRequest"] | components["schemas"]["ConnectorsActionRequest"] | components["schemas"]["RetrievalActionRequest"] | components["schemas"]["CollaborationActionRequest"] | components["schemas"]["SchedulingActionRequest"] | components["schemas"]["HarnessActionRequest"];
         RememberPreferenceCall: {
             id: string;
             /**
@@ -1891,6 +1902,549 @@ export interface components {
             expires_at: string;
             decided_at: string | null;
         } & (unknown & unknown & unknown & unknown & unknown);
+        CalendarEvent: {
+            /** @constant */
+            id: "course-report";
+            title: string;
+            /** Format: date-time */
+            starts_at: string;
+            room: string;
+        };
+        CalendarReceipt: {
+            receipt_id: string;
+            grant_id: string;
+            run_id: string;
+            /** @enum {string} */
+            adapter: "api" | "mcp";
+            event: components["schemas"]["CalendarEvent"];
+            steps: string[];
+        };
+        QueryCalendarCall: {
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            name: "query_calendar";
+            arguments: {
+                /** @constant */
+                event_id: "course-report";
+            };
+        };
+        QueryCalendarResult: {
+            call_id: string;
+            /** @constant */
+            name: "query_calendar";
+            /** @constant */
+            status: "ok";
+            data: components["schemas"]["CalendarReceipt"];
+        };
+        ConnectorsState: {
+            grant_id: string | null;
+            checked: boolean;
+            /** @enum {string} */
+            adapter: "api" | "mcp";
+            receipt: components["schemas"]["CalendarReceipt"] | null;
+            mcp_receipt: components["schemas"]["CalendarReceipt"] | null;
+            outage: boolean;
+        };
+        ConnectorsActivity: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "connectors";
+            revision: number;
+            state: components["schemas"]["ConnectorsState"];
+            evidence_refs: string[];
+            ready_to_submit: boolean;
+            can_run: boolean;
+            next_step: string;
+            notice: string | null;
+        };
+        ConnectorsActionRequest: {
+            expected_revision: number;
+            action: {
+                /** @constant */
+                kind: "connect_calendar";
+                /** @enum {string} */
+                scope: "read" | "deny";
+                /** @constant */
+                adapter: "api";
+            } | {
+                /** @constant */
+                kind: "check_calendar";
+            } | {
+                /** @constant */
+                kind: "disconnect_calendar";
+            } | {
+                /** @constant */
+                kind: "try_mcp";
+            } | {
+                /** @constant */
+                kind: "use_api";
+            } | {
+                /** @constant */
+                kind: "simulate_outage";
+            };
+        };
+        RetrievedPassage: {
+            passage_id: string;
+            source_id: string;
+            version: string;
+            title: string;
+            section: string;
+            text: string;
+            context: string;
+            score: number;
+        };
+        PassageSearch: {
+            query: string;
+            index_version: string;
+            passages: components["schemas"]["RetrievedPassage"][];
+        };
+        SearchPassagesCall: {
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            name: "search_passages";
+            arguments: {
+                query: string;
+            };
+        };
+        SearchPassagesResult: {
+            call_id: string;
+            /** @constant */
+            name: "search_passages";
+            /** @constant */
+            status: "ok";
+            data: components["schemas"]["PassageSearch"];
+        };
+        SourceAnswer: {
+            /** @enum {string} */
+            question: "booking" | "visitors";
+            /** @enum {string} */
+            conclusion: "specified" | "insufficient";
+            amount: number | null;
+            /** @enum {string} */
+            unit: "working_days" | "days" | "people" | "unknown";
+            passage_ids: string[];
+            follow_up: string;
+            run_id: string;
+            passages: components["schemas"]["RetrievedPassage"][];
+            query: string;
+            index_version: string;
+        };
+        AnswerWithSourcesCall: {
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            name: "answer_with_sources";
+            arguments: {
+                /** @enum {string} */
+                question: "booking" | "visitors";
+                /** @enum {string} */
+                conclusion: "specified" | "insufficient";
+                amount: number | null;
+                /** @enum {string} */
+                unit: "working_days" | "days" | "people" | "unknown";
+                passage_ids: string[];
+                follow_up: string;
+            };
+        };
+        AnswerWithSourcesResult: {
+            call_id: string;
+            /** @constant */
+            name: "answer_with_sources";
+            /** @constant */
+            status: "ok";
+            data: components["schemas"]["SourceAnswer"];
+        };
+        RetrievalState: {
+            booking: components["schemas"]["SourceAnswer"] | null;
+            visitors: components["schemas"]["SourceAnswer"] | null;
+            verified_id: string | null;
+            searches: components["schemas"]["PassageSearch"][];
+        };
+        RetrievalActivity: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "retrieval";
+            revision: number;
+            state: components["schemas"]["RetrievalState"];
+            evidence_refs: string[];
+            ready_to_submit: boolean;
+            can_run: boolean;
+            next_step: string;
+            notice: string | null;
+        };
+        RetrievalActionRequest: {
+            expected_revision: number;
+            action: {
+                /** @constant */
+                kind: "verify_passage";
+                passage_id: string;
+            };
+        };
+        RoleStage: {
+            id: string;
+            run_id: string;
+            /** @enum {string} */
+            role: "draft" | "review" | "revision";
+            previous_id: string | null;
+            source_ids: string[];
+            text: string;
+        };
+        CollaborationState: {
+            with_source: boolean;
+            stages: components["schemas"]["RoleStage"][];
+            run_id: string | null;
+            finished: boolean;
+        };
+        CollaborationActivity: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "collaboration";
+            revision: number;
+            state: components["schemas"]["CollaborationState"];
+            evidence_refs: string[];
+            ready_to_submit: boolean;
+            can_run: boolean;
+            next_step: string;
+            notice: string | null;
+        };
+        CollaborationActionRequest: {
+            expected_revision: number;
+            action: {
+                /** @constant */
+                kind: "set_review_source";
+                with_source: boolean;
+            };
+        };
+        DeliveryAttempt: {
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            result: "temporary" | "permanent" | "receipt_lost" | "delivered" | "reconciled" | "replayed" | "manual";
+            message: string;
+        };
+        Occurrence: {
+            id: string;
+            schedule_id: string;
+            /** Format: date-time */
+            scheduled_at_utc: string;
+            /** @enum {string} */
+            status: "pending" | "retry_wait" | "delivered" | "stopped" | "needs_review";
+            next_retry: string | null;
+            tries: number;
+            replays: number;
+            log: components["schemas"]["DeliveryAttempt"][];
+        };
+        PracticeMail: {
+            occurrence_id: string;
+            /** Format: date-time */
+            delivered_at: string;
+            content: string;
+        };
+        ScheduleDraft: {
+            run_id: string;
+            content: string;
+            valid: boolean;
+        };
+        ScheduleGrant: {
+            id: string;
+            run_id: string;
+            content: string;
+            /** @enum {string} */
+            fault: "temporary" | "persistent" | "permanent" | "receipt_lost";
+            /** @constant */
+            scope: "practice_inbox";
+            /** @constant */
+            zone: "Asia/Shanghai";
+            /** @constant */
+            weekly: "Monday 08:00";
+            empty_at_start: boolean;
+        };
+        SchedulingState: {
+            draft: components["schemas"]["ScheduleDraft"] | null;
+            schedule: components["schemas"]["ScheduleGrant"] | null;
+            /** Format: date-time */
+            clock: string;
+            occurrences: components["schemas"]["Occurrence"][];
+            inbox: components["schemas"]["PracticeMail"][];
+            can_restore?: boolean;
+        };
+        SchedulingActivity: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "scheduling";
+            revision: number;
+            state: components["schemas"]["SchedulingState"];
+            evidence_refs: string[];
+            ready_to_submit: boolean;
+            can_run: boolean;
+            next_step: string;
+            notice: string | null;
+        };
+        SchedulingActionRequest: {
+            expected_revision: number;
+            action: {
+                /** @constant */
+                kind: "arm_schedule";
+                run_id: string;
+                /** @enum {string} */
+                fault: "temporary" | "persistent" | "permanent" | "receipt_lost";
+                /** @constant */
+                confirm: true;
+            } | {
+                /** @constant */
+                kind: "advance_clock";
+            } | {
+                /** @constant */
+                kind: "replay_occurrence";
+            } | {
+                /** @constant */
+                kind: "resume_delivery";
+                /** @constant */
+                confirmed: true;
+            } | {
+                /** @constant */
+                kind: "disarm_schedule";
+            } | {
+                /** @constant */
+                kind: "restore_schedule";
+            };
+        };
+        HarnessField: {
+            label: string;
+            output: string;
+            required: boolean;
+        };
+        HarnessConfig: {
+            name: string;
+            purpose: string;
+            fields: components["schemas"]["HarnessField"][];
+            /** @enum {string} */
+            format: "table" | "list";
+            /** @enum {string} */
+            source: "notice" | "notes" | "custom";
+            /** @enum {string} */
+            check: "sources" | "order";
+            /** @enum {string} */
+            recovery: "retry_after_check" | "stop_for_review";
+            /** @constant */
+            approval: "each_write";
+            /** @constant */
+            missing: "ask";
+            extras?: components["schemas"]["HarnessExtras"];
+        };
+        HarnessRow: {
+            label: string;
+            value: string;
+        };
+        HarnessWritePreview: {
+            /** @enum {string} */
+            case: "A" | "B" | "personal";
+            version: number;
+            destination: string;
+            preview: string;
+        };
+        HarnessReceipt: {
+            file: components["schemas"]["FileInfo"];
+            run_id: string;
+            call_id: string;
+            case_id: string;
+            version: number;
+            preview: string;
+        };
+        SaveHarnessOutputCall: {
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            name: "save_harness_output";
+            arguments: {
+                rows: components["schemas"]["HarnessRow"][];
+            };
+        };
+        SaveHarnessOutputResult: {
+            call_id: string;
+            /** @constant */
+            name: "save_harness_output";
+            /** @constant */
+            status: "ok";
+            data: components["schemas"]["HarnessReceipt"];
+        };
+        SaveHarnessOutputApproval: {
+            id: string;
+            run_id: string;
+            call_id: string;
+            /** @constant */
+            tool_name: "save_harness_output";
+            arguments: components["schemas"]["HarnessWritePreview"];
+            /** @enum {string} */
+            status: "pending" | "approved" | "denied" | "expired" | "cancelled";
+            decision: ("approve" | "deny") | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            decided_at: string | null;
+        } & (unknown & unknown & unknown & unknown & unknown);
+        DeniedHarnessResult: {
+            call_id: string;
+            /** @constant */
+            name: "save_harness_output";
+            /** @constant */
+            status: "denied";
+            data: {
+                message: string;
+            };
+        };
+        HarnessCase: {
+            id: string;
+            /** @enum {string} */
+            case: "A" | "B" | "personal";
+            version: number;
+            initial: string[];
+            values: string[];
+            missing: number[];
+            supplemented: boolean;
+            paused: boolean;
+            clean_pause: boolean;
+            reopened: boolean;
+            receipt: components["schemas"]["HarnessReceipt"] | null;
+            checked: boolean;
+            failure: string | null;
+            blocked: boolean;
+            via_instance: boolean;
+            source_text?: string | null;
+            source_lines?: (number | null)[];
+            reviewed?: boolean;
+            paused_at?: string | null;
+            resumed_at?: string | null;
+        };
+        HarnessVersion: {
+            version: number;
+            name: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        HarnessInstance: {
+            version: number;
+            /** @enum {string} */
+            status: "running" | "stopped" | "unavailable";
+            release_id: string;
+            verified: boolean;
+            artifact: string | null;
+            restarts: number;
+        };
+        HarnessState: {
+            version: number | null;
+            config: components["schemas"]["HarnessConfig"] | null;
+            versions: components["schemas"]["HarnessVersion"][];
+            cases: components["schemas"]["HarnessCase"][];
+            current_case: ("A" | "B" | "personal") | null;
+            reopened: boolean;
+            instance: components["schemas"]["HarnessInstance"] | null;
+            next_review_at?: string | null;
+        };
+        HarnessActivity: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "harness";
+            revision: number;
+            state: components["schemas"]["HarnessState"];
+            evidence_refs: string[];
+            ready_to_submit: boolean;
+            can_run: boolean;
+            next_step: string;
+            notice: string | null;
+        };
+        HarnessActionRequest: {
+            expected_revision: number;
+            action: {
+                /** @constant */
+                kind: "save_harness";
+                config: components["schemas"]["HarnessConfig"];
+            } | {
+                /** @constant */
+                kind: "reopen_harness";
+                version: number;
+            } | {
+                /** @constant */
+                kind: "prepare_input";
+                /** @enum {string} */
+                case: "A" | "B" | "personal";
+                values: string[];
+                source_text?: string;
+            } | {
+                /** @constant */
+                kind: "supplement_input";
+                values: string[];
+            } | {
+                /** @constant */
+                kind: "check_output";
+                /** @enum {string} */
+                case: "A" | "B" | "personal";
+            } | {
+                /** @constant */
+                kind: "acknowledge_failure";
+            } | {
+                /** @constant */
+                kind: "revise_input";
+                values: string[];
+                source_text?: string;
+            } | {
+                /** @constant */
+                kind: "deploy_release";
+                version: number;
+            } | {
+                /** @constant */
+                kind: "restart_instance";
+            } | {
+                /** @constant */
+                kind: "stop_instance";
+            } | {
+                /** @constant */
+                kind: "probe_instance";
+            } | {
+                /** @constant */
+                kind: "instance_input";
+                values: string[];
+                source_text?: string;
+            } | {
+                /** @constant */
+                kind: "review_input";
+            };
+        };
+        WorkshopSnapshot: {
+            /** @enum {string} */
+            kind: "connectors" | "retrieval" | "collaboration" | "scheduling" | "harness";
+            revision: number;
+            version: number | null;
+            case_id: string | null;
+            role_consent: boolean;
+        };
+        HarnessExtras: {
+            locate: boolean;
+            review: boolean;
+            weekly: boolean;
+            reminder: string | null;
+        };
     };
     responses: never;
     parameters: never;

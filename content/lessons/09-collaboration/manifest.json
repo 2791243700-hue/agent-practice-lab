@@ -1,0 +1,70 @@
+{
+  "schema_version": "0.1.0",
+  "id": "09-collaboration",
+  "version": "1.0.0",
+  "order": 9,
+  "title": "让两个角色交接和复核",
+  "description": "一人起草，一人用更正通知复核，再让起草员修订。逐稿追踪地点如何改变。",
+  "objectives": [
+    "给不同角色分配各自需要的材料。",
+    "从初稿追到复核依据和终稿，检查更正是否被采用。"
+  ],
+  "intro_file": "intro.md",
+  "task_file": "task.md",
+  "completion_criteria": [
+    "同一轮留下初稿、带更正单出处的复核意见和修订稿。",
+    "终稿采用更正地点并保留原定时间。",
+    "根据两版通知解释更正如何传给起草员。"
+  ],
+  "initial_files": [
+    {
+      "id": "notice-base",
+      "title": "基础通知 · 给起草员",
+      "path": "materials/notice-base.md",
+      "media_type": "text/markdown"
+    },
+    {
+      "id": "notice-correction",
+      "title": "更正单 · 给复核员",
+      "path": "materials/notice-correction.md",
+      "media_type": "text/markdown"
+    }
+  ],
+  "allowed_tools": [],
+  "settings_policy": {
+    "editable_fields": [],
+    "defaults": {
+      "system_instruction": "依照分工处理本轮可见材料。只生成可交接的正文，不额外发布通知。",
+      "temperature": 0.2
+    }
+  },
+  "answer_form": {
+    "kind": "activity_review",
+    "prompt": "复核员依据什么提出了哪项更正？你从终稿的哪里确认它已被采纳？"
+  },
+  "limits": {
+    "max_model_calls": 10,
+    "execution_timeout_seconds": 120,
+    "approval_timeout_seconds": 600
+  },
+  "rules": [
+    {
+      "id": "handoff-applied",
+      "required": true,
+      "message": "初稿、复核和修订有连续的交接记录，终稿保留正确时间并采用新地点。",
+      "evaluator": "handoff_applied",
+      "params": {}
+    }
+  ],
+  "assessment_policy": {
+    "kind": "model",
+    "rubric_version": "1.4.0",
+    "criteria": [
+      {
+        "id": "collaboration-understanding",
+        "title": "能说明更正的依据与去向",
+        "description": "对照初稿和终稿，说明复核员从更正单获得的地点变更及终稿采用该变更的依据。"
+      }
+    ]
+  }
+}

@@ -5,6 +5,7 @@ import { ApiError, api, pathId } from "@/lib/api";
 import { messages } from "@/lib/events";
 import type { Approval, Event, Run } from "@/lib/types";
 import { runLabels, terminal, toolLabels } from "@/lib/types";
+import { describeCall, describeResult, sourceName } from "@/lib/tool-text";
 import { dateTime, ErrorBox, Markdown, useAction } from "./ui";
 import { RunTips, type RunTipsOptions } from "./run-tips";
 function ApprovalCard({
@@ -28,6 +29,8 @@ function ApprovalCard({
   const result = events.find(
     (e) =>
       e.kind === "tool.completed" &&
+      e.run_id === approval.run_id &&
+      e.payload.result.name === approval.tool_name &&
       e.payload.result.call_id === approval.call_id,
   );
   const saved =
@@ -36,7 +39,13 @@ function ApprovalCard({
   const memory = approval.tool_name === "remember_preference";
   const labels = {
     pending: expired ? "请求已到期，正在等待服务端状态" : "请检查这次保存请求",
-    approved: saved ? "已保存 · 工具执行成功" : "已批准 · 等待工具实际完成",
+    approved: saved
+      ? "已保存 · 工具执行成功"
+      : result?.kind === "tool.completed"
+        ? "已批准 · 工具未能写入"
+        : readOnly
+          ? "已批准 · 未收到成功回执"
+          : "已批准 · 等待工具实际完成",
     denied: "已拒绝 · 此次操作不会保存",
     expired: "请求已过期",
     cancelled: "请求已失效",
@@ -63,12 +72,19 @@ function ApprovalCard({
           <p>
             {memory
               ? "仅授权本次实训保存排序偏好"
-              : "仅批准这一次 save_todos 调用"}
+              : approval.tool_name === "save_harness_output"
+                ? "只授权写入当前文件，下次要重新批准"
+                : "只允许保存这份待办，下一次要重新批准"}
           </p>
         </div>
       </div>
       {approval.tool_name === "remember_preference" ? (
         <p>将“待办按截止日期由早到晚排序”保存为本次实训的长期偏好。</p>
+      ) : approval.tool_name === "save_harness_output" ? (
+        <div className="harness-preview">
+          <p>本次工作区 · {approval.arguments.destination}</p>
+          <Markdown text={approval.arguments.preview} />
+        </div>
       ) : (
         <>
           <p className="small">
@@ -86,12 +102,9 @@ function ApprovalCard({
               <tbody>
                 {approval.arguments.items.map((item, i) => (
                   <tr key={i}>
-                    <td>
-                      {item.title}
-                      <small>{item.task_id}</small>
-                    </td>
+                    <td>{item.title}</td>
                     <td>{item.due_date}</td>
-                    <td>{item.source_id}</td>
+                    <td>{sourceName(item.source_id)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -103,12 +116,14 @@ function ApprovalCard({
         <summary>查看完整工具参数</summary>
         <pre>{JSON.stringify(approval.arguments, null, 2)}</pre>
       </details>
-      <p className="small muted">
-        有效至 {dateTime(approval.expires_at)}。
-        {memory
-          ? "批准后请等待工具返回，再到记忆练习区核对。"
-          : "批准后还需等待工具返回，再打开产物核对。"}
-      </p>
+      {approval.status === "pending" && (
+        <p className="small muted">
+          有效至 {dateTime(approval.expires_at)}。
+          {memory
+            ? "批准后请等待工具返回，再到记忆练习区核对。"
+            : "批准后还需等待工具返回，再打开产物核对。"}
+        </p>
+      )}
       <ErrorBox error={action.error} />
       {approval.status === "pending" && (
         <div className="button-row">
@@ -194,6 +209,7 @@ export function RunView({
           const result = events.find(
             (r) =>
               r.kind === "tool.completed" &&
+              r.payload.result.name === call.name &&
               r.payload.result.call_id === call.id,
           );
           return (
@@ -208,7 +224,8 @@ export function RunView({
                 <span>
                   {result?.kind === "tool.completed"
                     ? result.payload.result.status === "ok"
-                      ? call.name === "save_todos"
+                      ? call.name === "save_todos" ||
+                        call.name === "save_harness_output"
                         ? "已保存"
                         : "成功"
                       : result.payload.result.status === "denied"
@@ -220,16 +237,28 @@ export function RunView({
                 </span>
               </summary>
               <div className="tool-details">
-                <p>工具输入 · 事件 #{e.seq}</p>
-                <pre>{JSON.stringify(call.arguments, null, 2)}</pre>
+                <p>
+                  <strong>做了什么</strong>　{describeCall(call)}
+                </p>
                 {result?.kind === "tool.completed" && (
-                  <div>
-                    <p>实际执行结果 · 事件 #{result.seq}</p>
-                    <pre>
-                      {JSON.stringify(result.payload.result.data, null, 2)}
-                    </pre>
-                  </div>
+                  <p className="tool-outcome">
+                    <strong>实际返回</strong>　
+                    {describeResult(result.payload.result)}
+                  </p>
                 )}
+                <details>
+                  <summary>查看原始参数与返回值</summary>
+                  <p>工具输入 · 事件 #{e.seq}</p>
+                  <pre>{JSON.stringify(call.arguments, null, 2)}</pre>
+                  {result?.kind === "tool.completed" && (
+                    <>
+                      <p>实际执行结果 · 事件 #{result.seq}</p>
+                      <pre>
+                        {JSON.stringify(result.payload.result.data, null, 2)}
+                      </pre>
+                    </>
+                  )}
+                </details>
               </div>
             </details>
           );
@@ -258,7 +287,14 @@ export function RunView({
       {output.map((m) => (
         <div className="message assistant-message" key={m.id}>
           <span className="message-author">
-            <span className="agent-dot" /> 教学 Agent{" "}
+            <span className="agent-dot" />{" "}
+            {run.snapshot.workshop?.kind === "collaboration"
+              ? m.id.startsWith("draft-")
+                ? "起草员 · 初稿"
+                : m.id.startsWith("review-")
+                  ? "复核员 · 意见"
+                  : "起草员 · 修订稿"
+              : "教学 Agent"}{" "}
             {m.complete && <CheckCircle2 size={12} />}
           </span>
           {m.complete && !m.text ? (

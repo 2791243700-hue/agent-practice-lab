@@ -6,9 +6,16 @@ import {
   Check,
   CheckCircle2,
   Compass,
+  CalendarDays,
+  BookOpenCheck,
+  MessagesSquare,
+  Clock3,
+  SlidersHorizontal,
   FileText,
   KeyRound,
+  ListChecks,
   MessageSquareText,
+  NotebookPen,
   ShieldCheck,
   Sparkles,
   Wrench,
@@ -22,7 +29,19 @@ const descriptions = [
   "从“它说查到了”到“我看到了”。观察一次真实查询，理解工具如何帮助 Agent。",
   "由你决定是否执行。练习拒绝与批准，并亲自检查生成的待办清单。",
 ];
-const icons = [MessageSquareText, FileText, Wrench, ShieldCheck];
+const icons = [
+  MessageSquareText,
+  FileText,
+  Wrench,
+  ShieldCheck,
+  ListChecks,
+  NotebookPen,
+  CalendarDays,
+  BookOpenCheck,
+  MessagesSquare,
+  Clock3,
+  SlidersHorizontal,
+];
 export default function Home() {
   const [lessons, setLessons] = useState<Schema["LessonSummary"][] | null>(
     null,
@@ -83,7 +102,7 @@ export default function Home() {
       <Heading
         eyebrow="LEARN BY DOING"
         title="第一次使用 Agent，从这里开始。"
-        description="不用写代码，也不用先懂所有术语。从说清任务开始，在实验里逐步学会使用 Agent。"
+        description="从说清一次任务开始，最后为自己常做的事设计一套能反复使用的工作规则。"
       />
       <section className="hero">
         <div className="hero-content">
@@ -96,9 +115,9 @@ export default function Home() {
             让每一步都有依据。
           </h2>
           <p>
-            读懂一个概念，完成一次操作。
+            先请它读通知、查日程，再看它怎样做事。
             <br />
-            在看得见的过程里，建立自己的判断。
+            最后，给自己做一个能反复使用的小助手。
           </p>
           <Link className="button light" href="/lessons/01-task">
             从第一关开始 <ArrowRight size={17} />
@@ -129,8 +148,10 @@ export default function Home() {
             <Compass size={19} />
           </span>
           <span>
-            <strong>你的入门路径</strong>
-            <small>按顺序学习，也可以随时回看</small>
+            <strong>从入门到设计自用 Harness</strong>
+            <Link className="journey-link" href="/roadmap">
+              查看学习路线 <ArrowRight size={14} aria-hidden="true" />
+            </Link>
           </span>
         </div>
         {lessons && (
@@ -160,7 +181,7 @@ export default function Home() {
           </div>
           <div className="lesson-grid">
             {lessons?.map((lesson, index) => {
-              const Icon = icons[index] ?? Compass;
+              const Icon = icons[lesson.order - 1] ?? Compass;
               const recent = attempts.find(
                 (a) =>
                   a.lesson_id === lesson.id &&
@@ -198,7 +219,7 @@ export default function Home() {
                     EXPERIMENT {String(lesson.order).padStart(2, "0")}
                   </div>
                   <h3>{lesson.title}</h3>
-                  <p>{descriptions[index] ?? lesson.description}</p>
+                  <p>{descriptions[lesson.order - 1] ?? lesson.description}</p>
                   <div className="card-bottom">
                     <span>
                       {
@@ -207,7 +228,14 @@ export default function Home() {
                           "上下文与来源",
                           "工具输入与结果",
                           "授权与产物",
-                        ][index]
+                          "计划与调整",
+                          "记忆与会话",
+                          "日历与只读权限",
+                          "检索与引用",
+                          "分工与交接",
+                          "调度与恢复",
+                          "自用设计与验证",
+                        ][lesson.order - 1]
                       }
                     </span>
                     <Link
@@ -235,7 +263,7 @@ export default function Home() {
           <div>
             <h3>准备好你的第一把“钥匙”</h3>
             <p>
-              实训需要你自己的模型 API
+              正式实训需要你自己的模型 API
               Key。先阅读导读，再跟着设置页完成连接检查。
             </p>
           </div>
@@ -246,7 +274,7 @@ export default function Home() {
       )}
       <div className="quiet-note">
         <ShieldCheck size={15} /> Key
-        仅保存在本地后端内存；演示练习与正式学习分别记录。
+        仅保存在本机服务内存，演示与正式成绩分开记录。
       </div>
     </>
   );

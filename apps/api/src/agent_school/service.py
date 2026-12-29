@@ -51,6 +51,22 @@ class School:
 
         self.planning = PlanningActivity(self)
         self.memory = MemoryActivity(self)
+        from agent_school.activities.collaboration import CollaborationActivity
+        from agent_school.activities.connectors import ConnectorsActivity
+        from agent_school.activities.harness import HarnessActivity
+        from agent_school.activities.retrieval import RetrievalActivity
+        from agent_school.activities.scheduling import SchedulingActivity
+
+        self.connectors = ConnectorsActivity(self)
+        self.retrieval = RetrievalActivity(self)
+        self.collaboration = CollaborationActivity(self)
+        self.scheduling = SchedulingActivity(self)
+        self.harness = HarnessActivity(self)
+        self.workshops = {
+            lab.lesson_id: lab
+            for lab in (self.connectors, self.retrieval, self.collaboration, self.scheduling, self.harness)
+        }
+        self.activities = {"05-planning": self.planning, "06-memory": self.memory, **self.workshops}
         self.runs = RunService(self)
         from agent_school.exports import ExportService
         from agent_school.submissions import SubmissionService
@@ -149,6 +165,10 @@ class School:
             if preview and len(preview) > 120:
                 preview = preview[:119] + "…"
             item.update(completed_run_count=count, latest_task_preview=preview)
+            if item["lesson_id"] == "11-engineering" and item["status"] == "active":
+                due = self.harness.read(item["id"])["state"].get("next_review_at")
+                if due:
+                    item["next_review_at"] = due
         return page
 
     def update_attempt(self, key, body):
@@ -183,6 +203,8 @@ class School:
             updated_at=now(),
         )
         self.store.put("attempt", key, old)
+        if old["lesson_id"] == "11-engineering":
+            self.harness.stop_for_reset(key)
         return value
 
     async def prepare(self, operation, path, params, body):
@@ -245,7 +267,9 @@ class School:
             return self.attempt(path["attempt_id"])
         if operation in ("getActivity", "applyActivityAction"):
             attempt_id = path["attempt_id"]
-            activity = self.memory if self.attempt(attempt_id)["lesson_id"] == "06-memory" else self.planning
+            activity = self.activities.get(self.attempt(attempt_id)["lesson_id"])
+            if not activity:
+                raise AppError("NOT_FOUND", "本关使用对话和核对表，无独立活动。", 404)
             return (
                 activity.get(attempt_id) if operation == "getActivity" else activity.action(attempt_id, body)
             )
@@ -347,6 +371,8 @@ class School:
 
     async def close(self):
         await self.runs.close()
+        self.connectors.close()
+        self.harness.close()
         self.credentials.clear()
         self.store.close()
         self.instance_lock.close()

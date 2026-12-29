@@ -119,7 +119,16 @@ for (const [name,sequence] of Object.entries(scenarios)) {
       const approval=event.payload.approval, call=calls.get(approval.call_id)?.call;
       assert(call,'Approval must reference a requested tool');
       assert.equal(call.name,approval.tool_name);
-      assert.deepEqual(call.arguments,approval.arguments);
+      if(call.name==='save_harness_output'){
+        // The server, not the model, constructs both the filename and preview.
+        assert(approval.arguments.destination.endsWith('.md'));
+        for (const row of call.arguments.rows){
+          assert(approval.arguments.preview.includes(row.label));
+          assert(approval.arguments.preview.includes(row.value));
+        }
+      }else assert.deepEqual(call.arguments,approval.arguments);
+      if(event.kind==='approval.requested')calls.get(approval.call_id).preview=structuredClone(approval.arguments);
+      else assert.deepEqual(approval.arguments,calls.get(approval.call_id).preview,'Approved draft differs from the request');
       if(event.kind==='approval.requested') assert.equal(approval.status,'pending');
       else assert.notEqual(approval.status,'pending');
       decisions.set(approval.call_id,approval.status);
@@ -129,7 +138,13 @@ for (const [name,sequence] of Object.entries(scenarios)) {
       assert(entry&&!entry.finished,'Tool result must match one unfinished call');
       assert.equal(entry.call.name,result.name);
       entry.finished=true;
-      if(['save_todos','remember_preference'].includes(result.name)&&result.status==='ok') assert.equal(decisions.get(result.call_id),'approved');
+      if(['save_todos','remember_preference','save_harness_output'].includes(result.name)&&result.status==='ok') assert.equal(decisions.get(result.call_id),'approved');
+      if(result.name==='save_harness_output'&&result.status==='ok'){
+        assert.equal(result.data.preview,entry.preview.preview);
+        assert.equal(result.data.version,entry.preview.version);
+        assert.equal(result.data.file.display_path,'artifacts/'+entry.preview.destination);
+        assert.equal(result.data.run_id,event.run_id);
+      }
       if(result.status==='denied') assert.equal(decisions.get(result.call_id),'denied');
     }
     terminal=['run.completed','run.failed','run.cancelled','run.interrupted'].includes(event.kind);
@@ -144,6 +159,29 @@ assert.equal(kinds.size,schemas.StoredEvent.oneOf.length,'Examples must cover al
 valid(lessonValidator,read('examples/lesson-manifest.json'),'lesson manifest');
 
 const sample = name => structuredClone(http.find(x=>x.name===name).value);
+invalid('RunCreate',{...sample('role-start'),role_consent:false},'unconfirmed multi-role inference');
+invalid('AttemptActivityAction',{expected_revision:0,action:{kind:'connect_calendar',scope:'write',adapter:'api'}},'write scope');
+invalid('AttemptActivityAction',{expected_revision:0,action:{kind:'connect_calendar',scope:'read',adapter:'api',url:'https://example.invalid'}},'external calendar URL');
+invalid('AttemptActivityAction',{expected_revision:0,action:{kind:'verify_passage',passage_id:'p',correct:true}},'self-verified passage');
+invalid('AttemptActivityAction',{expected_revision:0,action:{kind:'set_review_source',with_source:true,source_ids:['notice-correction']}},'client-provided review sources');
+invalid('AttemptActivityAction',{expected_revision:1,action:{kind:'arm_schedule',run_id:'run-id',fault:'temporary',confirm:false}},'unconfirmed delivery');
+invalid('AttemptActivityAction',{expected_revision:0,action:{kind:'advance_clock',to:'2030-01-01'}},'arbitrary clock change');
+invalid('AttemptActivityAction',{expected_revision:0,action:{kind:'deploy_release',version:1,command:'not-allowed'}},'custom command');
+invalid('AttemptActivityAction',{expected_revision:0,action:{kind:'prepare_input',case:'A',values:['only one column']}},'missing column');
+invalid('AttemptActivityAction',{expected_revision:1,action:{kind:'supplement_input',values:['a','b'],source_text:'changed'}},'replacing material during supplement');
+const design=sample('harness-save-harness').action.config;
+invalid('HarnessConfig',{...design,approval:'always'},'preapproved writes');
+invalid('HarnessConfig',{...design,extras:{...design.extras,api_key:'not-a-key'}},'credential in reusable design');
+invalid('SaveHarnessOutputCall',{id:'call',name:'save_harness_output',arguments:{rows:[{label:'x',value:'y'}],destination:'custom.md'}},'client filename');
+for (const kind of ['connectors','retrieval','collaboration','scheduling','harness']){
+  const ready=sample(kind+'-ready');
+  assert.equal(ready.ready_to_submit,true);
+  assert(ready.evidence_refs.length>0);
+  assert.equal(ready.kind,kind);
+  assert.equal(ready.revision,sample(kind+'-answer').activity_revision);
+  assert(ready.evidence_refs.includes(scenarios[kind+'-demo'][0].run_id));
+  checks+=5;
+}
 invalid('RunCreate',{...sample('start-demo-run'),owner_id:'someone-else'},'client supplied owner');
 invalid('RunCreate',{...sample('start-demo-run'),input_text:''},'empty input');
 invalid('RunCreate',{...sample('start-demo-run'),mode:'live'},'client supplied run mode');

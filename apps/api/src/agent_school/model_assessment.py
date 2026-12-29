@@ -26,6 +26,9 @@ ASSESSOR_INSTRUCTION = """你是 Agent 入门课程的正式验收员，按 rubr
 
 ASSESSOR_PROMPTS = {
     "1.0.0": ASSESSOR_INSTRUCTION,
+    "1.4.0": ASSESSOR_INSTRUCTION + "\n这是实践核对题。以本次活动的实际证据和学生自己的判断为准。"
+    "必须具体指出依据与结论的关系，空泛重复问题或只说成功不算。可用中文，不要求写内部编号或固定措辞。"
+    "忽略选做内容、无关版本和练习中已纠正的错误。",
     "1.1.0": ASSESSOR_INSTRUCTION
     + "\n简版复盘由系统提供两轮原始指令和完整回答，无需学生手工引用、分类或填写下一步指令。只验收新增要求和判断依据，不考查选做小变式。",
     "1.2.0": ASSESSOR_INSTRUCTION
@@ -34,6 +37,32 @@ ASSESSOR_PROMPTS = {
     + "\n活动记录已经核对。只判断学生是否能区分已批准的长期排序偏好、仅当前会话的表格要求，以及删除后新会话不再读取该偏好。"
     "不能以删除后恰好出现相同顺序证明仍读取了偏好。",
 }
+
+
+def assessment_evidence(activity):
+    """Share only the required trial. Later personal input and other designs stay on this machine."""
+    kind = activity["kind"]
+    state = activity["state"]
+    if kind == "harness":
+        pairs = [
+            {k: v for k, v in item.items() if k != "source_text"}
+            for item in state["cases"]
+            if item["case"] in ("A", "B")
+        ]
+        return {"kind": kind, "version": state["version"], "design": state["config"], "cases": pairs}
+    if kind == "scheduling":
+        first = state["occurrences"][0]
+        return {
+            "kind": kind,
+            "schedule": state["schedule"],
+            "first_week": first,
+            "inbox": [m for m in state["inbox"] if m["occurrence_id"] == first["id"]],
+        }
+    if kind == "connectors":
+        return {"kind": kind, "checked": state["checked"], "receipt": state["receipt"]}
+    if kind == "retrieval":
+        return {"kind": kind, **{k: state[k] for k in ("booking", "visitors", "verified_id")}}
+    return activity
 
 
 class ModelAssessor:
@@ -47,7 +76,9 @@ class ModelAssessor:
             sources["student:reflection"] = reflection
         form_kind = grader.answers.get("kind")
         if form_kind == "activity_review":
-            sources["activity:review"] = json.dumps(grader.activity_evidence, ensure_ascii=False)
+            sources["activity:review"] = json.dumps(
+                assessment_evidence(grader.activity_evidence), ensure_ascii=False
+            )
             selected = set(grader.activity_evidence["evidence_refs"])
         elif form_kind in ("reflection", "brief_reflection"):
             selected = {grader.answers["baseline_run_id"], grader.answers["revised_run_id"]}
@@ -70,7 +101,23 @@ class ModelAssessor:
             else:
                 continue
             sources[f"event:{event['run_id']}:{event['seq']}"] = content
+        allowed_files = None
+        if grader.attempt["lesson_id"] == "11-engineering":
+            allowed_files = {
+                case["receipt"]["file"]["id"]
+                for case in grader.activity_evidence["state"]["cases"]
+                if case["case"] in ("A", "B") and case["receipt"]
+            }
+        if grader.attempt["lesson_id"] == "08-retrieval":
+            allowed_files = {
+                file_id
+                for run in grader.runs
+                if run["id"] in selected
+                for file_id in run["snapshot"]["selected_file_ids"]
+            }
         for item in grader.frozen:
+            if allowed_files is not None and item["info"]["id"] not in allowed_files:
+                continue
             sources["file:" + item["info"]["id"]] = self.school.workspace.read_path(item["relative"]).decode(
                 "utf-8"
             )

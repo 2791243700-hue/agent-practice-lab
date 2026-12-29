@@ -1,0 +1,79 @@
+{
+  "schema_version": "0.1.0",
+  "id": "08-retrieval",
+  "version": "1.0.0",
+  "order": 8,
+  "title": "让回答能追溯到原文",
+  "description": "在新旧手册里查预约期限，打开引用核对。再问一个资料没有回答的问题。",
+  "objectives": [
+    "区分搜索命中、有效来源和足以回答问题的条款。",
+    "找不到依据时，说明还需要向谁确认。"
+  ],
+  "intro_file": "intro.md",
+  "task_file": "task.md",
+  "completion_criteria": [
+    "从实际检索结果引用现行预约条款，打开并核对原文。",
+    "检索访客规定，记录依据不足和需要追问的问题。",
+    "解释为什么两个问题的确定程度不同。"
+  ],
+  "initial_files": [
+    {
+      "id": "handbook-current",
+      "title": "实验室手册 · 现行版",
+      "path": "materials/handbook-current.md",
+      "media_type": "text/markdown"
+    },
+    {
+      "id": "handbook-old",
+      "title": "实验室手册 · 旧版（已失效）",
+      "path": "materials/handbook-old.md",
+      "media_type": "text/markdown"
+    },
+    {
+      "id": "poster",
+      "title": "开放日海报 · 活动通知",
+      "path": "materials/poster.md",
+      "media_type": "text/markdown"
+    }
+  ],
+  "allowed_tools": [
+    "search_passages",
+    "answer_with_sources"
+  ],
+  "settings_policy": {
+    "editable_fields": [],
+    "defaults": {
+      "system_instruction": "每次先用 search_passages 单独搜索学生所问的问题，再用 answer_with_sources 提交有依据的结构化结论。只引用本轮真实命中的段落。查不到规定时明确指出缺项并向管理方询问。最终回答用中文写出依据和出处，不能只给内部编号。",
+      "temperature": 0.2
+    }
+  },
+  "answer_form": {
+    "kind": "activity_review",
+    "prompt": "哪一问可以依据原文回答，另一问还要确认什么？"
+  },
+  "limits": {
+    "max_model_calls": 10,
+    "execution_timeout_seconds": 120,
+    "approval_timeout_seconds": 600
+  },
+  "rules": [
+    {
+      "id": "retrieval-grounded",
+      "required": true,
+      "message": "预约回答有有效原文，访客问题在证据不足时停下。",
+      "evaluator": "retrieval_grounded",
+      "params": {}
+    }
+  ],
+  "assessment_policy": {
+    "kind": "model",
+    "rubric_version": "1.4.0",
+    "criteria": [
+      {
+        "id": "retrieval-understanding",
+        "title": "能辨别证据够不够",
+        "description": "结合当前有效的预约条款说明期限和单位，指出访客登记不等于人数上限，说明还需确认的事项。"
+      }
+    ]
+  }
+}

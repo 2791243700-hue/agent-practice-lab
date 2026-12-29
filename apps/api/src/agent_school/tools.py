@@ -28,6 +28,7 @@ class ToolGateway:
         data = {}
         status = "ok"
         remember_approved = False
+        approved_output = None
         try:
             if call.name == "list_materials":
                 data = {
@@ -76,6 +77,18 @@ class ToolGateway:
                             "after_hashes": after,
                         },
                     )
+            elif call.name == "save_harness_output":
+                preview = school.harness.preflight(run, call)
+                approved = await school.approvals.request(
+                    context, call.model_copy(update={"arguments": preview})
+                )
+                if context.cancel_reason:
+                    raise RuntimeFailure("TOOL_ERROR")
+                if approved:
+                    approved_output = preview
+                else:
+                    status = "denied"
+                    data = {"message": "本次保存被拒绝，没有写入文件。"}
             elif call.name == "remember_preference":
                 school.memory.check_save(run["attempt_id"])
                 remember_approved = await school.approvals.request(context, call)
@@ -88,7 +101,19 @@ class ToolGateway:
             if exc.code == "APPROVAL_EXPIRED":
                 raise
             status = "error"
-            data = {"code": "TOOL_ERROR", "message": "工具操作失败，请检查材料、参数或文件状态。"}
+            data = {
+                "code": "TOOL_ERROR",
+                "message": exc.body["error"]["message"]
+                if call.name
+                in (
+                    "save_harness_output",
+                    "query_calendar",
+                    "search_passages",
+                    "answer_with_sources",
+                    "lookup_course",
+                )
+                else "工具操作失败，请检查材料、参数或文件状态。",
+            }
         with school.store.atomic():
             try:
                 if call.name == "propose_plan":
@@ -97,6 +122,14 @@ class ToolGateway:
                     data = school.memory.remember(run)
                 elif call.name == "arrange_memory_todos":
                     data = school.memory.arrange(run, lesson, call.arguments)
+                elif call.name == "query_calendar":
+                    data = school.connectors.query(run, call.arguments)
+                elif call.name == "search_passages":
+                    data = school.retrieval.search(run, lesson, call.arguments)
+                elif call.name == "answer_with_sources":
+                    data = school.retrieval.answer(run, call.arguments)
+                elif approved_output:
+                    data = school.harness.write(run, call, approved_output)
             except AppError as exc:
                 status = "error"
                 data = {"code": "TOOL_ERROR", "message": exc.body["error"]["message"]}
