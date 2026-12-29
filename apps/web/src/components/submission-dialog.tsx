@@ -127,9 +127,15 @@ export function SubmissionDialog({
       </div>
       <div className="submission-dialog-content">
         <p id={descriptionId} className="muted">
-          {passed
-            ? "可以继续挑战下一关，也可以留在这里回顾本次实训。"
-            : "可以留在当前关卡，按反馈补充后再次提交；也可以先探索下一关。"}
+          {submission.model_assessment?.status === "unavailable"
+            ? "本次作答和操作记录都已保留。检查模型连接后，可以重新确认费用并提交。"
+            : !passed
+              ? "看看下面哪一项还没完成。回到实训补齐后，可以再次提交。"
+              : lesson.id === "11-engineering"
+                ? "你已用同一版设计处理了两份材料。可以下载这版规则，也可以从学习记录回来换一份材料再用。"
+                : submission.mode === "demo"
+                  ? "操作检查已通过。演示不计成绩，想正式通关可回到导读开始正式实训。"
+                  : "可以在这里回顾本次实训，也可以继续学习。"}
         </p>
         {!passed && failedRequired.length > 0 && (
           <div className="submission-dialog-improvements">

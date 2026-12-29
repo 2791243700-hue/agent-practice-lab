@@ -75,6 +75,7 @@ class MeteredModel(ChatModelBase):
         self.specs = specs or {}
         self.redactor = redactor
         self.calls = 0
+        self.call_limit = 10
         self.input_tokens: int | None = None
         self.output_tokens: int | None = None
         self.unknown_usage = False
@@ -100,7 +101,7 @@ class MeteredModel(ChatModelBase):
             self.input_tokens = self.output_tokens = None
 
     async def __call__(self, *args, **kwargs):
-        if self.calls >= 10:
+        if self.calls >= self.call_limit:
             raise RuntimeFailure("LIMIT_EXCEEDED")
         self.calls += 1
         response = await self.wrapped(*args, **kwargs)
@@ -142,7 +143,8 @@ def make_model(request: RuntimeRequest) -> OpenAIChatModel:
     access = request.model
     if access is None:
         raise RuntimeFailure("CREDENTIAL_MISSING")
-    return ConnectionSafeChatModel(
+    model_class = OpenAIChatModel if request.workshop else ConnectionSafeChatModel
+    return model_class(
         OpenAICredential(api_key=access.api_key, base_url=access.base_url),
         model=access.model,
         parameters=OpenAIChatModel.Parameters(temperature=request.settings["temperature"]),
@@ -151,6 +153,20 @@ def make_model(request: RuntimeRequest) -> OpenAIChatModel:
         client_kwargs={"timeout": httpx.Timeout(30.0, connect=8.0), "max_retries": 0},
         extra_body=basic_chat_options(access.base_url) or None,
     )
+
+
+def model_tool_result(result, allowed):
+    if result.name == "propose_plan" and result.status == "ok":
+        return "已记录计划。请用中文步骤名说明安排，等待学生在页面预演。"
+    data = result.data
+    if result.name == "read_material" and result.status == "ok" and "save_todos" in allowed:
+        # The old 04 wire format requires stable identifiers. Expose the aliases only
+        # after a successful read of the matching public task names. Never inject dates or grading data.
+        aliases = {"提交课程总结": "submit-summary", "预约实验室": "reserve-lab"}
+        present = {title: ident for title, ident in aliases.items() if title in data.get("content", "")}
+        if present:
+            data = {**data, "保存工具使用的 task_id": present}
+    return json.dumps(data, ensure_ascii=False)
 
 
 class AgentScopeRuntime:
@@ -164,6 +180,7 @@ class AgentScopeRuntime:
         logging.getLogger("as").setLevel(logging.CRITICAL + 1)
         allowed = {spec.name: spec for spec in request.allowed_tools}
         model = MeteredModel(self.model_factory(request), allowed, self.redactor)
+        model.call_limit = request.call_limit
         agent = Agent(
             "课程资料助手",
             request.settings.get("system_instruction", ""),
@@ -228,11 +245,7 @@ class AgentScopeRuntime:
                                 ToolResultBlock(
                                     id=block.id,
                                     name=block.name,
-                                    output=(
-                                        "已记录计划。请用中文步骤名说明安排，等待学生在页面预演。"
-                                        if result.name == "propose_plan" and result.status == "ok"
-                                        else json.dumps(result.data, ensure_ascii=False)
-                                    ),
+                                    output=model_tool_result(result, allowed),
                                     state=state,
                                 )
                             )

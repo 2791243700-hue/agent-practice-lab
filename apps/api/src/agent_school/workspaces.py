@@ -188,13 +188,45 @@ class WorkspaceStore:
                 result.append(info)
         return result
 
-    def freeze(self, attempt_id, snapshot_id):
+    def save_harness(self, attempt_id, filename, preview):
+        """Persist a new artifact. The server owns the filename and never overwrites a prior case."""
+        self.school.attempt(attempt_id, True)
+        data = preview.encode("utf-8")
+        info = self.info(
+            new_id("file"), "设计验证 · " + filename, "artifacts/" + filename, "text/markdown", data
+        )
+        relative = f"workspaces/{attempt_id}/artifacts/{info['id']}.md"
+        path = self.safe(relative)
+        with self.store.atomic():
+            created = False
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open("xb") as stream:
+                    created = True
+                    self.store.on_rollback(lambda: path.unlink(missing_ok=True))
+                    stream.write(data)
+                if self.read_path(relative) != data:
+                    raise OSError()
+            except (AppError, OSError):
+                if created:
+                    path.unlink(missing_ok=True)
+                raise AppError("TOOL_ERROR", "工作区写入或读回失败，请核对目录与文件后再试。", 409) from None
+            self.store.put(
+                "file",
+                attempt_id + "~" + info["id"],
+                {"attempt_id": attempt_id, "relative": relative, "info": info, "current": True},
+            )
+        return info
+
+    def freeze(self, attempt_id, snapshot_id, *, artifact_ids=None):
         # A snapshot is owned exclusively by this invocation, never reused.
         folder = self.snapshot_folder(snapshot_id)
         folder.mkdir(parents=True, exist_ok=False)
         try:
             frozen = []
             for info in self.list(attempt_id):
+                if artifact_ids is not None and info["kind"] == "artifact" and info["id"] not in artifact_ids:
+                    continue
                 original, data = self.read(attempt_id, info["id"], verify=False)
                 relative = f"snapshots/{snapshot_id}/{info['id']}"
                 self.safe(relative).write_bytes(data)

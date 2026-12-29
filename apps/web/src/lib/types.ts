@@ -27,4 +27,8 @@ export const toolLabels = {
   save_todos: "保存待办清单",
   remember_preference: "请求保存长期偏好",
   arrange_memory_todos: "整理本轮待办",
+  query_calendar: "查询练习日历",
+  search_passages: "查找相关段落",
+  answer_with_sources: "记录回答与依据",
+  save_harness_output: "按设计保存本次产物",
 };

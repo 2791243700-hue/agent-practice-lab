@@ -184,3 +184,38 @@ def test_global_busy_and_reset_cancel_waiting_approval(client):
         for f in client.get("/api/v1/attempts/" + reset.json()["id"] + "/files").json()["items"]
         if f["kind"] == "artifact"
     ]
+
+
+def test_demo_reacts_to_empty_query_and_refuses_to_save_without_reading(client):
+    school = client.app.state.school
+    lookup = create_attempt(client, "03-tools", key="bad-id-attempt")
+    run = wait_run(client, start(client, lookup, "请查 agent999 的安排。", key="bad-id-run")["id"])
+    results = [
+        e["payload"]["result"] for e in school.store.event_list(run["id"]) if e["kind"] == "tool.completed"
+    ]
+    assert len(results) == 1 and results[0]["status"] == "error"
+    assert "没有找到" in results[0]["data"]["message"]
+    permission = create_attempt(client, "04-permission", key="no-material")
+    second = wait_run(client, start(client, permission, "请保存。", key="no-material-run")["id"])
+    assert not school.store.list("approval")
+    assert not school.workspace.hashes(permission["id"]) or all(
+        f["kind"] == "material" for f in school.workspace.list(permission["id"])
+    )
+    assert not any(e["kind"] == "approval.requested" for e in school.store.event_list(second["id"]))
+
+
+def test_task_aliases_are_only_given_to_the_save_tool_after_reading_public_titles():
+    from agent_school.contracts import ToolResult
+    from agent_school.runtime.agentscope_runtime import model_tool_result
+
+    result = ToolResult(
+        name="read_material",
+        status="ok",
+        call_id="call-test",
+        data={"content": "请提交课程总结。", "source_id": "notice-week", "truncated": False},
+    )
+    assert "submit-summary" not in model_tool_result(result, set())
+    detail = model_tool_result(result, {"save_todos"})
+    assert "submit-summary" in detail
+    assert "reserve-lab" not in detail and "2026-11-04" not in detail
+    assert "task_id" not in str(result.data)

@@ -37,7 +37,14 @@ class SubmissionService:
         grader = Grader(self.school, attempt, lesson, body["answers"], [])
         grader.validate_answers()
         key = new_id("submission")
-        frozen = self.school.workspace.freeze(attempt["id"], key)
+        if attempt["lesson_id"] == "11-engineering":
+            required = self.school.harness.required_trials(attempt["id"])
+            artifact_ids = {
+                case["receipt"]["file"]["id"] for case in required["state"]["cases"] if case["receipt"]
+            }
+            frozen = self.school.workspace.freeze(attempt["id"], key, artifact_ids=artifact_ids)
+        else:
+            frozen = self.school.workspace.freeze(attempt["id"], key)
         grader.frozen = frozen
         try:
             rules, evidence = grader.evaluate()

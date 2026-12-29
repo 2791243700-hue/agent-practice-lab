@@ -26,6 +26,14 @@ import {
   Info,
 } from "lucide-react";
 import { allPages, api, ApiError, pathId } from "@/lib/api";
+import { WorkshopPanel } from "@/components/workshops/workshop-panel";
+import {
+  isWorkshop,
+  names,
+  promptHint,
+  type Workshop,
+} from "@/components/workshops/types";
+import { toolLabels } from "@/lib/types";
 import { activeRun, eventRun, mergeEvent, streamEvents } from "@/lib/events";
 import type {
   Attempt,
@@ -60,9 +68,19 @@ const practiceExamples: Record<string, string> = {
   "04-permission":
     "假设助手准备保存一份旅行打包清单，你发现漏了雨伞，可以先拒绝这次保存，请它补充后再检查新的请求。确认后批准，最后打开实际生成的文件，看看雨伞是否真的加进去了。",
   "05-planning":
-    "请为小组汇报拟定计划。先查共同空档，再预约教室，预约成功后通知组员。说明每一步需要先完成什么。",
+    "周末聚餐，先问大家哪天有空，再订餐厅，最后发地址。餐厅临时停业时，已经问好的日期还能用吗？",
   "06-memory":
-    "以后整理待办时，请记住按截止日期由早到晚排列。今天要讨论，仅这一次用表格展示。",
+    "你希望每次推荐电影时都先列喜剧，但只在今晚想看短片。明天再问时，助手应该记得哪一条？",
+  "07-connectors":
+    "图书馆的查书机可以连接，不代表你想找的书在馆。查到书名和具体架位，才能知道去哪里找。",
+  "08-retrieval":
+    "旧校历写着周三停课，新通知改成了周四。核对时，先确认生效日期，再看条款适用于哪个年级。",
+  "09-collaboration":
+    "海报初稿写了北门。复核员拿到场馆改入口的短信，交回更正依据。设计者改图后，还要检查海报上是否留着旧入口。",
+  "10-scheduling":
+    "申请表提交后页面断开了。先查提交记录，确认这份申请有没有收到，再决定是否重试。",
+  "11-engineering":
+    "做一张读书卡，要求有书名和页码。换一条摘录时没写页码，就先停下来问，避免把上一本书的页码抄进来。",
 };
 
 async function historyEvents(run: Run): Promise<Event[]> {
@@ -160,6 +178,14 @@ function Practice({ id }: { id: string }) {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [profileId, setProfileId] = useState("");
   const [input, setInput] = useState("");
+  const [workshop, setWorkshop] = useState<Workshop | null>(null);
+  const [labBusy, setLabBusy] = useState(false);
+  const [labIssue, setLabIssue] = useState(false);
+  const [roleConsent, setRoleConsent] = useState<string | null>(null);
+  const changeWorkshop = useCallback((value: Workshop) => {
+    setWorkshop((old) => (old && old.revision > value.revision ? old : value));
+    setLabIssue(false);
+  }, []);
   const [memoryActivity, setMemoryActivity] = useState<
     Schema["MemoryActivity"] | null
   >(null);
@@ -240,7 +266,7 @@ function Practice({ id }: { id: string }) {
   const refresh = useCallback(
     async (initial = false, syncPreparation = initial) => {
       const a = await api<Attempt>(endpoint);
-      const [l, r, f, p, s, catalog] = await Promise.all([
+      const [l, r, f, p, s, catalog, lab] = await Promise.all([
         api<Lesson>(
           `/lessons/${pathId(a.lesson_id)}?version=${encodeURIComponent(a.lesson_version)}`,
         ),
@@ -251,7 +277,9 @@ function Practice({ id }: { id: string }) {
         initial
           ? api<Schema["LessonList"]>("/lessons").catch(() => null)
           : null,
+        isWorkshop(a.lesson_id) ? api<Workshop>(endpoint + "/activity") : null,
       ]);
+      if (lab) changeWorkshop(lab);
       const ordered = r.reverse();
       // Only the active stream needs its persisted cursor before subscribing.
       const active = activeRun(ordered);
@@ -301,7 +329,7 @@ function Practice({ id }: { id: string }) {
         }
       }
     },
-    [endpoint, readHistory],
+    [endpoint, readHistory, changeWorkshop],
   );
   useEffect(() => {
     let cancelled = false;
@@ -382,7 +410,32 @@ function Practice({ id }: { id: string }) {
     (selectedProfile?.connection_check.status === "passed" &&
       selectedProfile.credential_status === "configured");
   const example = practiceExamples[lesson.id];
-  const readsMaterials = lesson.allowed_tools.includes("read_material");
+  const readsMaterials =
+    lesson.allowed_tools.includes("read_material") ||
+    workshop?.kind === "retrieval";
+  const fixedMaterials = !!workshop && !readsMaterials;
+  const roleIdentity =
+    (selectedProfile?.id ?? "demo") +
+    "/" +
+    (selectedProfile?.revision ?? 0) +
+    "/" +
+    attempt.revision +
+    "/" +
+    workshop?.revision;
+  const roleRequired = workshop?.kind === "collaboration";
+  function focusTask() {
+    taskInputRef.current?.scrollIntoView({ block: "center" });
+    taskInputRef.current?.focus({ preventScroll: true });
+  }
+  function focusPreparation() {
+    setSidebarOpen(true);
+    setPanels((old) => ({ ...old, preparation: true }));
+    requestAnimationFrame(() => {
+      const section = document.getElementById("practice-preparation");
+      section?.scrollIntoView({ block: "start" });
+      section?.focus({ preventScroll: true });
+    });
+  }
   const directNotice =
     lesson.id === "01-task" && lesson.allowed_tools.length === 0;
   const missingMaterials = readsMaterials && selectedFiles.length === 0;
@@ -393,6 +446,9 @@ function Practice({ id }: { id: string }) {
   const canSend =
     !historical &&
     !preparationPending &&
+    !labBusy &&
+    (!workshop || workshop.can_run) &&
+    (!roleRequired || roleConsent === roleIdentity) &&
     ready &&
     (!memoryLesson || (memoryActivity !== null && !memoryNeedsNewSession)) &&
     !active &&
@@ -423,6 +479,14 @@ function Practice({ id }: { id: string }) {
       });
       setFeedback(result);
       await refresh();
+    } catch (error) {
+      if (
+        workshop &&
+        error instanceof ApiError &&
+        error.detail.code === "REVISION_CONFLICT"
+      )
+        await refresh(false, true);
+      throw error;
     } finally {
       setGrading(false);
     }
@@ -591,7 +655,8 @@ function Practice({ id }: { id: string }) {
       )}
       {attempt.mode === "demo" && (
         <div className="notice warning">
-          这是确定性演示，用来熟悉操作。演示检查通过不会计入正式课程完成。
+          这是无 Key
+          演示。回答来自预设示例，不消耗模型额度，检查通过也不计入正式成绩。
           <Link href={`/lessons/${pathId(lesson.id)}`}>
             返回导读开始正式实训 →
           </Link>
@@ -680,7 +745,7 @@ function Practice({ id }: { id: string }) {
                 {lesson.materials.map((m) => (
                   <div key={m.id}>
                     <label className="check-label">
-                      {!directNotice && (
+                      {!directNotice && !fixedMaterials && (
                         <input
                           type="checkbox"
                           disabled={historical || action.busy}
@@ -713,87 +778,111 @@ function Practice({ id }: { id: string }) {
               <fieldset disabled={historical || action.busy}>
                 <legend className="sr-only">下一轮运行设置</legend>
                 <p className="field-help">
-                  {readsMaterials
-                    ? "选中只是允许读取。实际读过与否，请查看工具执行结果。"
-                    : directNotice
-                      ? "本关通知原文会直接提供给 Agent，无需勾选或调用读取工具。"
-                      : "本关不需要读取文件，可以保留默认的材料选择。"}
+                  {workshop?.kind === "retrieval"
+                    ? "建议同时勾选三份材料进行比较。检索只会在已选材料里查找。"
+                    : fixedMaterials
+                      ? "这些是本关自带的练习材料，可随时打开核对。"
+                      : readsMaterials
+                        ? "选中只是允许读取。实际读过与否，请查看工具执行结果。"
+                        : directNotice
+                          ? "本关通知原文会直接提供给 Agent，无需勾选或调用读取工具。"
+                          : "本关不需要读取文件，可以保留默认的材料选择。"}
                 </p>
-                <details>
-                  <summary>调整 Agent 的工作方式</summary>
-                  <label>
-                    系统指令
-                    <textarea
-                      maxLength={2000}
-                      rows={4}
-                      value={settings.system_instruction}
-                      disabled={
-                        !lesson.settings_policy.editable_fields.includes(
-                          "system_instruction",
-                        )
-                      }
-                      onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          system_instruction: e.target.value,
-                        })
-                      }
-                    />
-                  </label>
-                  <label>
-                    变化程度（temperature）：{settings.temperature}
-                    <input
-                      type="range"
-                      min="0"
-                      max="1"
-                      step="0.1"
-                      value={settings.temperature}
-                      disabled={
-                        !lesson.settings_policy.editable_fields.includes(
-                          "temperature",
-                        )
-                      }
-                      onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          temperature: Number(e.target.value),
-                        })
-                      }
-                    />
-                  </label>
-                  <p className="field-help">
-                    数值越低通常越稳定，不保证内容正确。
-                  </p>
-                </details>
-                <button
-                  className="button secondary full"
-                  disabled={historical || action.busy || !dirty}
-                  onClick={() =>
-                    void action.act(async () => {
-                      const a = await api<Attempt>(endpoint, {
-                        method: "PATCH",
-                        body: {
-                          expected_revision: attempt.revision,
-                          settings,
-                          selected_file_ids: selectedFiles,
-                        } satisfies Schema["AttemptUpdate"],
-                      });
-                      setAttempt(a);
-                    })
-                  }
-                >
-                  {dirty ? "保存下一轮设置" : "设置已同步"}
-                </button>
+                {!workshop && (
+                  <details>
+                    <summary>调整 Agent 的工作方式</summary>
+                    <label>
+                      系统指令
+                      <textarea
+                        maxLength={2000}
+                        rows={4}
+                        value={settings.system_instruction}
+                        disabled={
+                          !lesson.settings_policy.editable_fields.includes(
+                            "system_instruction",
+                          )
+                        }
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            system_instruction: e.target.value,
+                          })
+                        }
+                      />
+                    </label>
+                    <label>
+                      变化程度（temperature）：{settings.temperature}
+                      <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.1"
+                        value={settings.temperature}
+                        disabled={
+                          !lesson.settings_policy.editable_fields.includes(
+                            "temperature",
+                          )
+                        }
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            temperature: Number(e.target.value),
+                          })
+                        }
+                      />
+                    </label>
+                    <p className="field-help">
+                      数值越低通常越稳定，不保证内容正确。
+                    </p>
+                  </details>
+                )}
+                {!fixedMaterials && (
+                  <button
+                    className="button secondary full"
+                    disabled={
+                      historical ||
+                      action.busy ||
+                      labBusy ||
+                      !dirty ||
+                      Boolean(workshop && active)
+                    }
+                    onClick={() =>
+                      void action.act(async () => {
+                        const a = await api<Attempt>(endpoint, {
+                          method: "PATCH",
+                          body: {
+                            expected_revision: attempt.revision,
+                            settings,
+                            selected_file_ids: selectedFiles,
+                          } satisfies Schema["AttemptUpdate"],
+                        });
+                        setAttempt(a);
+                        if (workshop)
+                          changeWorkshop(
+                            await api<Workshop>(endpoint + "/activity"),
+                          );
+                      })
+                    }
+                  >
+                    {dirty ? "保存下一轮设置" : "设置已同步"}
+                  </button>
+                )}
               </fieldset>
-              <p className="field-help">
-                修改仅影响下一轮；当前运行使用已冻结的设置。
-              </p>
+              {!fixedMaterials && (
+                <p className="field-help">
+                  修改仅影响下一轮，当前运行的设置保持不变。
+                </p>
+              )}
               <div className="tools-allowed">
                 <strong>本关可用工具</strong>
                 <p>
                   {lesson.allowed_tools.length
-                    ? lesson.allowed_tools.join(" / ")
-                    : "本关先练习任务表达，不调用工具。"}
+                    ? lesson.allowed_tools
+                        .map((tool) => toolLabels[tool])
+                        .join(" / ")
+                    : workshop
+                      ? "本关通过角色分工或本地练习完成，无需调用其他工具。"
+                      : "本关先练习任务表达，不调用工具。"}
                 </p>
               </div>
             </PracticePanel>
@@ -809,7 +898,14 @@ function Practice({ id }: { id: string }) {
             >
               {files.filter((f) => f.kind === "artifact").length === 0 && (
                 <p className="muted small">
-                  尚无文件产物。本关生成的文件会在实际保存后出现在这里。
+                  {lesson.allowed_tools.some(
+                    (tool) =>
+                      tool === "save_todos" || tool === "save_harness_output",
+                  )
+                    ? "你批准保存、工具写入成功后，文件会出现在这里。"
+                    : lesson.id === "10-scheduling"
+                      ? "本关的周报投递到练习收件箱。展开收件箱即可核对。"
+                      : "本关无需保存文件。可以在对话和实训记录中核对结果。"}
                 </p>
               )}
               {files
@@ -854,7 +950,31 @@ function Practice({ id }: { id: string }) {
               <Markdown text={lesson.intro_markdown} />
             </article>
           )}
-          <section className="panel conversation">
+          {workshop && (
+            <WorkshopPanel
+              attemptId={id}
+              activity={workshop}
+              busy={labBusy}
+              historical={historical}
+              onChange={changeWorkshop}
+              onBusy={setLabBusy}
+              onRefresh={() => refresh(false, true)}
+              onFocusTask={focusTask}
+              onMaterials={focusPreparation}
+              issue={labIssue}
+              materialCount={attempt.selected_file_ids.length}
+              disabled={
+                historical ||
+                !!active ||
+                action.busy ||
+                grading ||
+                syncing ||
+                pendingMessage !== null ||
+                dirty
+              }
+            />
+          )}
+          <section className="panel conversation" id="practice-conversation">
             <div className="panel-heading">
               <div>
                 <div className="eyebrow">03 / TRY & OBSERVE</div>
@@ -868,7 +988,7 @@ function Practice({ id }: { id: string }) {
               role="region"
               aria-label="对话记录"
             >
-              {!runs.length && !pendingMessage && (
+              {!runs.length && !pendingMessage && !workshop && (
                 <div className="conversation-empty">
                   <span className="agent-mark">✳</span>
                   <h3>先用自己的话，说出你的任务。</h3>
@@ -990,6 +1110,12 @@ function Practice({ id }: { id: string }) {
                     </Link>
                   </div>
                 )}
+                {workshop && !active && !syncing && !preparationPending && (
+                  <p className="workshop-link">
+                    <a href="#workshop">查看{names[workshop.kind]} ↑</a>
+                    <span>{workshop.next_step}</span>
+                  </p>
+                )}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -997,6 +1123,7 @@ function Practice({ id }: { id: string }) {
                     void action.act(async () => {
                       const text = input.trim();
                       setMemoryConflict(false);
+                      setRoleConsent(null);
                       setPendingMessage(text);
                       setInput("");
                       try {
@@ -1012,6 +1139,14 @@ function Practice({ id }: { id: string }) {
                                     memoryActivity.revision,
                                 }
                               : {}),
+                            ...(workshop
+                              ? {
+                                  expected_activity_revision: workshop.revision,
+                                }
+                              : {}),
+                            ...(roleRequired
+                              ? { role_consent: true as const }
+                              : {}),
                             profile_id:
                               attempt.mode === "demo" ? null : profileId,
                             input_text: text,
@@ -1024,6 +1159,15 @@ function Practice({ id }: { id: string }) {
                         );
                       } catch (error) {
                         setInput(text);
+                        if (
+                          workshop &&
+                          error instanceof ApiError &&
+                          error.detail.code === "REVISION_CONFLICT"
+                        ) {
+                          setMemoryConflict(true);
+                          await refresh(false, true);
+                          return;
+                        }
                         if (
                           memoryLesson &&
                           error instanceof ApiError &&
@@ -1086,7 +1230,11 @@ function Practice({ id }: { id: string }) {
                         // The hint still dismisses for this page when storage is unavailable.
                       }
                     }}
-                    placeholder="你希望 Agent 做什么？有什么限制？结果应该是什么样子？"
+                    placeholder={
+                      workshop
+                        ? promptHint(workshop)
+                        : "你希望 Agent 做什么？有什么限制？结果应该是什么样子？"
+                    }
                     disabled={!!active || action.busy || grading}
                   />
                   {showShortcutHint && (
@@ -1101,8 +1249,31 @@ function Practice({ id }: { id: string }) {
                       </span>
                     </p>
                   )}
+                  {roleRequired && !active && (
+                    <label className="check-label role-consent">
+                      <input
+                        type="checkbox"
+                        checked={roleConsent === roleIdentity}
+                        onChange={(e) =>
+                          setRoleConsent(e.target.checked ? roleIdentity : null)
+                        }
+                        disabled={!ready || labBusy || action.busy || grading}
+                      />
+                      {attempt.mode === "demo"
+                        ? "确认开始三阶段演示，不调用付费模型。"
+                        : "同意本轮由 " +
+                          (selectedProfile?.model ?? "所选模型") +
+                          " 起草、复核和修订，最多调用 3 次，可能产生费用。"}
+                    </label>
+                  )}
                   <div className="composer-bottom">
-                    <span>发送会调用你的模型，可能消耗额度。</span>
+                    <span>
+                      {attempt.mode === "demo"
+                        ? "演示使用预设回答，不消耗模型额度。"
+                        : workshop?.kind === "harness"
+                          ? "发送会将本次输入和规则交给所选模型，可能消耗额度。"
+                          : "发送会调用你的模型，可能消耗额度。"}
+                    </span>
                     {active ? (
                       <button
                         className="button secondary"
@@ -1141,7 +1312,11 @@ function Practice({ id }: { id: string }) {
                   {memoryConflict && (
                     <p className="notice warning" role="status">
                       实训状态已更新，任务已保留。请
-                      <a href="#memory-practice">核对当前会话</a>
+                      {workshop ? (
+                        <a href="#workshop">核对最新记录</a>
+                      ) : (
+                        <a href="#memory-practice">核对当前会话</a>
+                      )}
                       后重新发送。
                     </p>
                   )}
@@ -1170,15 +1345,7 @@ function Practice({ id }: { id: string }) {
                           href="#practice-preparation"
                           onClick={(event) => {
                             event.preventDefault();
-                            setSidebarOpen(true);
-                            setPanels((old) => ({ ...old, preparation: true }));
-                            requestAnimationFrame(() => {
-                              const section = document.getElementById(
-                                "practice-preparation",
-                              );
-                              section?.scrollIntoView({ block: "start" });
-                              section?.focus({ preventScroll: true });
-                            });
+                            focusPreparation();
                           }}
                         >
                           前往设置 ↑
@@ -1191,13 +1358,12 @@ function Practice({ id }: { id: string }) {
             )}
           </section>
           <SubmissionPanel
+            workshop={workshop}
+            onWorkshopIssue={setLabIssue}
             memoryActivity={memoryActivity}
             memoryReload={memoryReload}
             onMemoryActivityChange={setMemoryActivity}
-            onFocusTask={() => {
-              taskInputRef.current?.scrollIntoView({ block: "center" });
-              taskInputRef.current?.focus({ preventScroll: true });
-            }}
+            onFocusTask={focusTask}
             incompleteHistory={runs.flatMap((run, index) =>
               historyProblems[run.id] ? [index + 1] : [],
             )}
@@ -1211,6 +1377,7 @@ function Practice({ id }: { id: string }) {
               !!active ||
               grading ||
               historical ||
+              labBusy ||
               dirty ||
               syncing ||
               action.busy ||

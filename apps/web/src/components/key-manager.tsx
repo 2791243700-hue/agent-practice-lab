@@ -40,7 +40,9 @@ export default function KeyManager() {
   const query = useSearchParams();
   const returnTo = query.get("returnTo");
   const back =
-    returnTo && /^\/practice\/[A-Za-z0-9_-]+$/.test(returnTo) ? returnTo : null;
+    returnTo && /^\/(?:practice|lessons)\/[A-Za-z0-9_-]+$/.test(returnTo)
+      ? returnTo
+      : null;
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [selected, setSelected] = useState("");
   const [catalogs, setCatalogs] = useState<Record<string, Catalog>>({});
@@ -742,7 +744,9 @@ export default function KeyManager() {
                       className="button secondary"
                       href={`${back}?from=settings&profile=${pathId(profile.id)}`}
                     >
-                      返回实训 →
+                      {back.startsWith("/lessons/")
+                        ? "返回导读 →"
+                        : "返回实训 →"}
                     </Link>
                   )}
                 </div>
@@ -753,7 +757,7 @@ export default function KeyManager() {
       )}
       <div className="quiet-note">
         <CheckCircle2 size={16} />
-        获取模型列表不会自动发起对话；只有你确认检查或发送实训任务时才请求模型生成内容。
+        获取模型列表不会发起对话。检查连接、发送任务、生成模型建议和正式验收可能消耗额度。
       </div>
     </>
   );

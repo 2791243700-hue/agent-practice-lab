@@ -2,7 +2,7 @@
 
 > 作答恢复、学习记录和导出的现行说明见[当前版本索引](project-status.md)。
 
-更新：2026-12-01。第 05、06 关接入活动状态、作答草稿与冻结证据。当前契约为 43 个 HTTP 操作、144 个 schema、11 类 SSE 事件。验证范围见[版本索引](project-status.md)，协议以[契约说明](../contracts/README.md)为准。
+2026-12-29 本地版已接通第 05–11 关活动状态、作答草稿与冻结证据。第 07–11 关的[活动及参数](../contracts/workshops.md)、[迁移、运行与回归](workshops-2026-12-29.md)请先阅读。当前契约为 43 个 HTTP 操作、190 个 schema、11 类 SSE 事件。验证范围见[版本索引](project-status.md)，协议以[契约说明](../contracts/README.md)为准。
 
 第 05 关用现有 Store 保存独立预演状态，无需新增数据库迁移。导入课件前保留旧数据备份；升级会写入长期保存的第 05 关版本，若切回仅支持四关的旧服务，请使用升级前的数据备份启动。
 
@@ -10,7 +10,7 @@
 
 ## 当前代码与接收方式
 
-从 main 接手。PR #10 的前端预览已经由 PR #9 完成正式接入，合并提交 af36497；不再需要合并旧功能分支或另做一套复盘接口。第一关 1.3.0 使用 BriefReflectionForm/BriefReflectionAnswers，自动取两轮证据并进行两项模型验收；旧 1.2.0 使用 ReflectionForm/ReflectionAnswers 并加入模型内容验收，旧 1.1.0 保留结构化规则、1.0.0 保留 choice；第二至四关新 1.1.0 同时检查客观证据和模型评分。
+十一关版基于 `0461c61`。旧版代码和升级前数据的使用方法见[六关版回退说明](rollback-six-lessons.md)。PR #10 的前端预览已经由 PR #9 完成正式接入，合并提交 af36497；不再需要合并旧功能分支或另做一套复盘接口。第一关 1.3.0 使用 BriefReflectionForm/BriefReflectionAnswers，自动取两轮证据并进行两项模型验收；旧 1.2.0 使用 ReflectionForm/ReflectionAnswers 并加入模型内容验收，旧 1.1.0 保留结构化规则、1.0.0 保留 choice；第二至四关新 1.1.0 同时检查客观证据和模型评分。
 
 主要接入入口：[完整契约](../contracts/README.md)、[复盘字段与联调](reflection-assessment-backend-handoff.md)、[OpenAPI](../contracts/openapi.json)。接口版本保持 v0.1.0，课程版本单独归档。历史预览记录见[预览交付](reflection-assessment-delivery.md)。
 
@@ -64,7 +64,7 @@ IdentityProvider/LocalIdentityProvider 目前只保留声明，服务、存储�
 
 复盘持久化、结构化评分、历史与导出已经交付。自由解释须填写，但质量不按字数、关键词或单次模型评价决定正式成绩；可通过独立 Tips 获得建议。
 
-1. 第四关发布新版本说明必要 task_id；再做零经验用户独立验收。不要把已有后端实测说成新手体验已完成。
+1. 第四关在读取成功后提供可用事项编号，待零经验用户独立验证。不要把已有后端实测说成新手体验已完成。
 2. discriminator 映射已在本地修复，前端适配已删除；后续新增联合类型同步显式映射和生成类型，见[接口更新](interface-update-2026-10-26.md)。
 3. 启动器增加前端 HTTP 就绪等待；当前首次访问可能需稍等刷新。
 4. 第五关已有 DeepSeek 后端实测与浏览器无 Key 回归。真实模型浏览器全流程和独立试用观察待补充。[实测记录](planning-pilot-2026-12-01.md)
@@ -89,4 +89,4 @@ IdentityProvider/LocalIdentityProvider 目前只保留声明，服务、存储�
 
 ## 本版后端维护清单
 
-model_assessment.py 独立维护按 rubric_version 固定的评分提示词、脱敏证据和严格结果校验；submissions.py 两阶段准备与原子冻结；main.py 保留付费 pending 幂等记录；lessons.py 公开版本评分标准并拒绝未知版本；service.py 协调模型槽与凭据互斥。接口修改同步 OpenAPI、课件 Schema、示例、生成类型与回归。后续重点为真实模型教学质量、超长证据使用体验及第四关指导；不再需要另建一套模型验收接口。
+model_assessment.py 独立维护按 rubric_version 固定的评分提示词、脱敏证据和严格结果校验；submissions.py 两阶段准备与原子冻结；main.py 保留付费 pending 幂等记录；lessons.py 公开版本评分标准并拒绝未知版本；service.py 协调模型槽与凭据互斥。接口修改同步 OpenAPI、课件 Schema、示例、生成类型与回归。后续重点为真实模型教学质量、超长证据使用体验及新手独立完成情况；不再需要另建一套模型验收接口。

@@ -2,6 +2,7 @@
 import { useCallback, useId, useLayoutEffect, useState } from "react";
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import { pathId } from "@/lib/api";
+import { sourceName, taskName } from "@/lib/tool-text";
 import type {
   Attempt,
   Event,
@@ -15,6 +16,8 @@ import { dateTime, ErrorBox, useAction } from "./ui";
 import { ConversationReview } from "./conversation-review";
 import { usePracticeDraft } from "@/lib/use-reflection-draft";
 import { BriefReview } from "./brief-review";
+import type { Workshop } from "./workshops/types";
+import { WorkshopSummary } from "./workshops/summary";
 import { PlanningPanel, PlanningSummary } from "./planning-panel";
 import { MemoryPanel, MemorySummary } from "./memory-panel";
 import {
@@ -28,6 +31,39 @@ export type AssessmentSubmission = {
   assessment?: Schema["AssessmentConsent"];
   learning_reflection?: string;
 };
+
+function evidenceLabel(id: string) {
+  if (id.startsWith("event:")) return "对话或工具记录";
+  if (id.startsWith("input:")) return "你的任务说明";
+  if (id.startsWith("file:")) return "提交时的文件";
+  if (id.startsWith("activity:")) return "实训操作记录";
+  if (id.startsWith("challenge:")) return "变式材料";
+  return id === "student:reflection" ? "我的核对说明" : "提交的答案";
+}
+
+function AnswersSummary({ answers }: { answers: Schema["Answers"] }) {
+  if ("kind" in answers)
+    return <p>我的判断 · {answers.explanation || "未填写"}</p>;
+  if ("facts" in answers)
+    return (
+      <ul>
+        {answers.facts.map((f, i) => (
+          <li key={i}>
+            {taskName(f.task_id)} · {f.due_date} · {sourceName(f.source_id)}
+          </li>
+        ))}
+      </ul>
+    );
+  if ("course_id" in answers)
+    return (
+      <p>
+        {answers.course_id} · {answers.session_date} · {answers.room}
+      </p>
+    );
+  if ("option_id" in answers)
+    return <p>当时选择的选项 · {answers.option_id}</p>;
+  return <p>本项按操作记录和文件核对，无需额外作答。</p>;
+}
 
 export function SubmissionFeedback({
   submission,
@@ -49,7 +85,12 @@ export function SubmissionFeedback({
   return (
     <div className="feedback" data-testid="submission-feedback">
       <div className={`feedback-title ${submission.passed ? "passed" : ""}`}>
-        <CheckCircle2 size={23} />
+        {submission.passed ||
+        (submission.mode === "demo" && submission.evaluation_passed) ? (
+          <CheckCircle2 size={23} />
+        ) : (
+          <CircleAlert size={23} />
+        )}
         <div>
           <h3>{title}</h3>
           <p>
@@ -89,7 +130,9 @@ export function SubmissionFeedback({
               {check.citations.map((citation, index) => (
                 <blockquote key={index}>
                   {citation.quote}
-                  <span className="small muted">（{citation.source_id}）</span>
+                  <span className="small muted" title={citation.source_id}>
+                    （{evidenceLabel(citation.source_id)}）
+                  </span>
                 </blockquote>
               ))}
             </details>
@@ -198,70 +241,92 @@ export function SubmissionFeedback({
             </p>
           </div>
         )}
-      {submission.rules.map((rule) => (
-        <div className="rule" key={rule.rule_id}>
-          {rule.passed ? (
-            <CheckCircle2 className="success-text" size={19} />
-          ) : (
-            <CircleAlert className="amber-text" size={19} />
-          )}
-          <div>
-            <strong>
-              {rule.passed ? "已满足" : "需要补充"} ·{" "}
-              {rule.required ? "必要项" : "建议项"}
-            </strong>
-            <p>{rule.message}</p>
-            {rule.evidence_refs.length > 0 && (
-              <details>
-                <summary>查看验收依据（{rule.evidence_refs.length}）</summary>
-                {rule.evidence_refs.map((ref) => {
-                  const e = submission.evidence.find((e) => e.id === ref);
-                  return (
-                    <div className="evidence" key={ref}>
-                      <code>{ref}</code>
-                      {e &&
-                        ("file" in e ? (
-                          <a
-                            href={`/api/v1/submissions/${pathId(submission.id)}/files/${pathId(e.file.id)}/download`}
-                          >
-                            下载提交时快照：{e.file.title}
-                          </a>
-                        ) : "run_id" in e ? (
-                          <a
-                            href={`#event-${e.run_id}-${e.event_seq}`}
-                            onClick={
-                              onViewEvent
-                                ? (event) => {
-                                    event.preventDefault();
-                                    onViewEvent(e.run_id, e.event_seq);
-                                  }
-                                : undefined
-                            }
-                          >
-                            查看运行事件 #{e.event_seq}
-                          </a>
-                        ) : "activity" in e ? (
-                          e.activity.kind === "memory" ? (
-                            <MemorySummary state={e.activity.state} />
-                          ) : (
-                            <PlanningSummary state={e.activity.state} />
-                          )
-                        ) : "answers" in e ? (
-                          <pre>{JSON.stringify(e.answers, null, 2)}</pre>
-                        ) : (
-                          <span>
-                            文件检查：{e.passed ? "通过" : "未通过"}（{e.check}
-                            ）
-                          </span>
-                        ))}
-                    </div>
-                  );
-                })}
-              </details>
-            )}
+      {"kind" in submission.answers &&
+        submission.answers.kind === "activity_review" && (
+          <div className="reflection-submitted">
+            <h3>提交时的一句话复盘</h3>
+            <p>{submission.answers.explanation}</p>
           </div>
-        </div>
-      ))}
+        )}
+      {submission.rules
+        .filter(
+          (rule) =>
+            !(
+              rule.rule_id === "model-assessment" &&
+              submission.model_assessment?.status === "skipped"
+            ),
+        )
+        .map((rule) => (
+          <div className="rule" key={rule.rule_id}>
+            {rule.passed ? (
+              <CheckCircle2 className="success-text" size={19} />
+            ) : (
+              <CircleAlert className="amber-text" size={19} />
+            )}
+            <div>
+              <strong>
+                {rule.passed ? "已满足" : "需要补充"} ·{" "}
+                {rule.required ? "必要项" : "建议项"}
+              </strong>
+              <p>{rule.message}</p>
+              {rule.evidence_refs.length > 0 && (
+                <details>
+                  <summary>查看验收依据（{rule.evidence_refs.length}）</summary>
+                  {rule.evidence_refs.map((ref) => {
+                    const e = submission.evidence.find((e) => e.id === ref);
+                    return (
+                      <div className="evidence" key={ref}>
+                        {!e && <span>暂时无法读取这条记录。</span>}
+                        {e &&
+                          ("file" in e ? (
+                            <a
+                              href={`/api/v1/submissions/${pathId(submission.id)}/files/${pathId(e.file.id)}/download`}
+                            >
+                              下载提交时快照：{e.file.title}
+                            </a>
+                          ) : "run_id" in e ? (
+                            <a
+                              href={`#event-${e.run_id}-${e.event_seq}`}
+                              onClick={
+                                onViewEvent
+                                  ? (event) => {
+                                      event.preventDefault();
+                                      onViewEvent(e.run_id, e.event_seq);
+                                    }
+                                  : undefined
+                              }
+                            >
+                              查看运行事件 #{e.event_seq}
+                            </a>
+                          ) : "activity" in e ? (
+                            e.activity.kind === "memory" ? (
+                              <MemorySummary state={e.activity.state} />
+                            ) : e.activity.kind === "planning" ? (
+                              <PlanningSummary state={e.activity.state} />
+                            ) : (
+                              <WorkshopSummary
+                                activity={e.activity}
+                                submissionId={submission.id}
+                              />
+                            )
+                          ) : "answers" in e ? (
+                            <AnswersSummary answers={e.answers} />
+                          ) : (
+                            <span>
+                              {e.check === "no_write_on_denial"
+                                ? "拒绝后文件保持不变"
+                                : "文件与保存记录一致"}{" "}
+                              · {e.passed ? "通过" : "未通过"}
+                            </span>
+                          ))}
+                      </div>
+                    );
+                  })}
+                </details>
+              )}
+            </div>
+          </div>
+        ))}
     </div>
   );
 }
@@ -278,6 +343,8 @@ export function SubmissionPanel({
   onRefresh,
   assessmentProfile,
   onFocusTask,
+  workshop,
+  onWorkshopIssue,
   memoryActivity,
   memoryReload,
   onMemoryActivityChange,
@@ -297,6 +364,8 @@ export function SubmissionPanel({
   onRefresh?: () => Promise<void>;
   assessmentProfile?: Profile;
   onFocusTask: () => void;
+  workshop: Workshop | null;
+  onWorkshopIssue: (value: boolean) => void;
   memoryActivity: Schema["MemoryActivity"] | null;
   memoryReload: number;
   onMemoryActivityChange: (value: Schema["MemoryActivity"] | null) => void;
@@ -329,7 +398,8 @@ export function SubmissionPanel({
     [],
   );
   const memoryLesson = lesson.id === "06-memory";
-  const activity = memoryLesson ? memoryActivity : planningActivity;
+  const activity =
+    workshop ?? (memoryLesson ? memoryActivity : planningActivity);
   function setFacts(value: Schema["FactsDraftData"]["facts"]) {
     setDraft((old) => (old.kind === "facts" ? { ...old, facts: value } : old));
   }
@@ -341,7 +411,14 @@ export function SubmissionPanel({
   const modelAssessment = !!lesson.assessment_policy;
   const needsConsent = modelAssessment && attempt.mode === "live";
   const identity = assessmentProfile
-    ? `${assessmentProfile.id}/${assessmentProfile.revision}`
+    ? [
+        assessmentProfile.id,
+        assessmentProfile.revision,
+        attempt.id,
+        attempt.revision,
+        activity?.revision,
+        runs.at(-1)?.id,
+      ].join("/")
     : null;
   const modelReady =
     !!assessmentProfile &&
@@ -371,21 +448,27 @@ export function SubmissionPanel({
     check("room", room.trim(), "请根据实际查询结果填写教室。");
   }
   if (form.kind === "activity_review") {
-    check(
-      "activity",
-      activity?.kind === "memory"
-        ? activity.ready_to_submit
-        : activity?.state.notifications.length,
-      memoryLesson
-        ? "请先完成记忆练习的三次会话。"
-        : "请先完成变更后的计划预演。",
-    );
+    if (workshop) {
+      if (!workshop.ready_to_submit)
+        missing.push({ id: "workshop", message: workshop.next_step });
+    } else
+      check(
+        "activity",
+        memoryLesson
+          ? memoryActivity?.ready_to_submit
+          : planningActivity?.state.notifications.length,
+        memoryLesson
+          ? "请先完成记忆练习的三次会话。"
+          : "请先完成变更后的计划预演。",
+      );
     check(
       "reflection",
       learningReflection.trim(),
-      memoryLesson
-        ? "请写一句对记忆变化的判断。"
-        : "请写一句对教室变更的判断。",
+      workshop
+        ? "请结合实际操作记录，写一句自己的判断。"
+        : memoryLesson
+          ? "请写一句对记忆变化的判断。"
+          : "请写一句对教室变更的判断。",
     );
   }
   if (needsConsent) {
@@ -418,6 +501,7 @@ export function SubmissionPanel({
   }, [focusRequest]);
   function validateSubmission() {
     setShowValidation(true);
+    if (workshop) onWorkshopIssue(!workshop.ready_to_submit);
     if (!missing.length) return true;
     setFocusRequest({ id: missing[0].id });
     return false;
@@ -451,20 +535,25 @@ export function SubmissionPanel({
     facts: "核对事实与来源",
     course: "核对工具与查询结果",
     artifact: "核对授权与保存产物",
-    activity_review: memoryLesson ? "核对记忆并提交" : "核对计划并提交",
+    activity_review: workshop
+      ? "看记录，写一句判断"
+      : memoryLesson
+        ? "核对记忆并提交"
+        : "核对计划并提交",
   };
   const guidance = {
     brief_reflection: "核对两轮对话，选择结果判断并说明一句依据。",
-    reflection: "核对两轮引用，提交正式结构化验收。",
+    reflection: "对照两轮回答，选出能支持你判断的原话。",
     choice: "运行完成只是一步。请核对材料和结果，再提交本次实训的证据与答案。",
-    facts: "系统会核对实际读取记录、日期与原文来源；只勾选材料不代表已经读取。",
-    course:
-      "系统会核对真实查询记录、课程编号、日期与教室；口头说已查到不能代替工具结果。",
+    facts: "勾选后还要请助手读取。再对照原文，检查每个日期和来源。",
+    course: "展开查询记录，用工具实际返回的内容核对课程编号、日期和教室。",
     artifact:
-      "系统会核对拒绝未写入、后续批准、保存结果与产物内容；批准不等于已经保存。",
-    activity_review: memoryLesson
-      ? "系统会核对批准、会话读取、删除和待办结果。"
-      : "系统会核对两版计划和预演结果。",
+      "先看拒绝后文件有没有变化。再找到下一次批准对应的写入结果，打开文件核对内容。",
+    activity_review: workshop
+      ? "系统会带入这次操作的记录，无需抄写编号。请说清你看到了什么、据此作出什么判断。"
+      : memoryLesson
+        ? "系统会核对批准、会话读取、删除和待办结果。"
+        : "系统会核对两版计划和预演结果。",
   };
   return (
     <section className="panel" id="submit">
@@ -482,32 +571,43 @@ export function SubmissionPanel({
       <ValidationSummary issues={issues} />
       {form.kind === "activity_review" && (
         <>
-          <div tabIndex={-1} {...field("activity")}>
-            {memoryLesson ? (
-              <MemoryPanel
-                attemptId={attempt.id}
-                value={memoryActivity}
-                refreshVersion={memoryReload}
-                runState={runs
-                  .map((run) => `${run.id}:${run.status}`)
-                  .join(",")}
-                disabled={disabled}
-                onChange={onMemoryActivityChange}
-                onFocusTask={onFocusTask}
-              />
-            ) : (
-              <PlanningPanel
-                attemptId={attempt.id}
-                activity={planningActivity}
-                latestCompletedRunId={
-                  runs.findLast((run) => run.status === "completed")?.id
-                }
-                disabled={disabled}
-                onChange={updatePlanningActivity}
-                onFocusTask={onFocusTask}
-              />
-            )}
-          </div>
+          {workshop ? (
+            <div className="workshop-recap">
+              {workshop.ready_to_submit ? (
+                <WorkshopSummary activity={workshop} />
+              ) : (
+                <p>{workshop.next_step}</p>
+              )}
+              <a href="#workshop">返回本关操作区 ↑</a>
+            </div>
+          ) : (
+            <div tabIndex={-1} {...field("activity")}>
+              {memoryLesson ? (
+                <MemoryPanel
+                  attemptId={attempt.id}
+                  value={memoryActivity}
+                  refreshVersion={memoryReload}
+                  runState={runs
+                    .map((run) => `${run.id}:${run.status}`)
+                    .join(",")}
+                  disabled={disabled}
+                  onChange={onMemoryActivityChange}
+                  onFocusTask={onFocusTask}
+                />
+              ) : (
+                <PlanningPanel
+                  attemptId={attempt.id}
+                  activity={planningActivity}
+                  latestCompletedRunId={
+                    runs.findLast((run) => run.status === "completed")?.id
+                  }
+                  disabled={disabled}
+                  onChange={updatePlanningActivity}
+                  onFocusTask={onFocusTask}
+                />
+              )}
+            </div>
+          )}
           <label>
             {form.prompt}
             <textarea
@@ -587,7 +687,7 @@ export function SubmissionPanel({
           <strong>
             {attempt.mode === "demo"
               ? "演示只检查操作证据，不计正式通过"
-              : "正式通关需通过客观证据检查和模型内容验收"}
+              : "正式通关要看两项，实际操作和你的解释"}
           </strong>
           <details>
             <summary>查看本版本模型验收标准</summary>
@@ -602,7 +702,11 @@ export function SubmissionPanel({
           {needsConsent && (
             <>
               <p className="small">
-                提交会先核对实际操作证据；全部合格后额外调用一次模型，将课程资料、任务、回答、工具与产物、你的作答及解释发送到所选服务商。每次重新提交都可能产生费用；调用失败不放行、不自动重试。
+                提交后先核对操作记录。记录符合要求时，才额外调用一次模型。
+                {workshop?.kind === "harness"
+                  ? "服务商会收到本版设计、A 和 B 的栏目内容、任务、回答、保存记录、文件和你的解释。不会附上整段定位原文或其他个人任务。"
+                  : "服务商会收到相关课程资料、任务、回答、工具记录、产物和你的解释。"}
+                重新提交可能再次收费。调用失败会保留记录，不会自动重试。
               </p>
               <p className="small" tabIndex={-1} {...field("model")}>
                 验收模型：

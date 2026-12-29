@@ -51,8 +51,17 @@ class TipsService:
     def lesson_hint(self, run):
         attempt = self.school.attempt(run["attempt_id"])
         lesson_id = attempt["lesson_id"]
-        if lesson_id not in ("05-planning", "06-memory") or run["status"] not in TERMINAL:
+        if lesson_id not in self.school.activities or run["status"] not in TERMINAL:
             return None
+        if lesson_id in self.school.workshops:
+            if run["status"] != "completed":
+                return self.local_hint(
+                    run,
+                    "这轮没有完整结束。",
+                    ["先查看中断前的工具和写入记录。确认结果后再决定是否手动重试。"],
+                )
+            summary, question = self.school.workshops[lesson_id].hint
+            return self.local_hint(run, summary, [question])
         if lesson_id == "06-memory":
             snapshot = run["snapshot"].get("memory")
             if not snapshot or run["status"] != "completed":

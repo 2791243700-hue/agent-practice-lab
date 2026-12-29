@@ -64,6 +64,8 @@ class RuntimeRequest(Value):
     mode: Literal["live", "demo"] = "live"
     planning_room_changed: bool = False
     memory: MemoryRuntime | None = None
+    workshop: dict | None = None
+    call_limit: int = Field(default=10, ge=1, le=10)
 
 
 class RuntimeEvent(Value):

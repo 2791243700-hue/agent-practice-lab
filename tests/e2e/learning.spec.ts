@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "../../apps/web/tests/browser";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fillReflection } from "./reflection-helpers";
 const screenshots = path.resolve(process.cwd(), "../../docs/screenshots");
@@ -44,6 +44,34 @@ test("home progress uses the number of published lessons", async ({ page }) => {
   await page.reload();
   await expect(page.locator(".progress-summary")).toContainText(
     "/ 4 关正式完成",
+  );
+  await page.getByRole("link", { name: "查看学习路线" }).click();
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(11);
+  await expect(
+    page.getByRole("link", { name: /^阅读「.+」导读$/ }),
+  ).toHaveCount(4);
+  await expect(page.getByText("规划中", { exact: true })).toHaveCount(7);
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "调整计划" }),
+  ).toContainText("规划中");
+  await expect(page.locator('a[href="/lessons/11-engineering"]')).toHaveCount(
+    0,
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    page.getByRole("heading", { name: "设计自用的简易 Harness" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("link", { name: "下载空白设计单" }).click();
+  const sheet = await downloading;
+  expect(sheet.suggestedFilename()).toBe("harness-design.md");
+  expect(await readFile(await sheet.path(), "utf8")).toContain(
+    "我的简易 Harness 设计单",
   );
 });
 async function screenshot(page: Page, name: string) {
@@ -101,7 +129,7 @@ test("无 Key 阅读已发布课程、首页与移动布局", async ({ page }) =
   await expect(
     page.getByRole("heading", { name: "第一次使用 Agent，从这里开始。" }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "阅读导读" })).toHaveCount(6);
+  await expect(page.locator(".lesson-grid .lesson-card")).toHaveCount(11);
   await screenshot(page, "01-courses");
   for (const id of [
     "01-task",
@@ -110,23 +138,35 @@ test("无 Key 阅读已发布课程、首页与移动布局", async ({ page }) =
     "04-permission",
     "05-planning",
     "06-memory",
+    "07-connectors",
+    "08-retrieval",
+    "09-collaboration",
+    "10-scheduling",
+    "11-engineering",
   ]) {
     await page.goto(`/lessons/${id}`);
     await expect(page.getByText("本关学什么", { exact: true })).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "开始实训", exact: true }),
+      page.getByRole("button", { name: /^开始(正式)?实训$/ }),
     ).toBeVisible();
     if (id === "01-task") await screenshot(page, "02-introduction");
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "阅读导读" })).toHaveCount(6);
+  await expect(page.locator(".lesson-grid .lesson-card")).toHaveCount(11);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
   await screenshot(page, "07-mobile-courses");
+  await page.goto("/roadmap");
+  await expect(
+    page.getByRole("link", { name: /^阅读「.+」导读$/ }),
+  ).toHaveCount(11);
+  await expect(page.getByText("规划中", { exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "去第十一关试做这个助手 →" }).click();
+  await expect(page).toHaveURL(/\/lessons\/11-engineering/);
 });
 
 test("第一关：模型设置、认证失败、两次运行、刷新续接、逐项反馈和正式通过", async ({
@@ -281,7 +321,9 @@ test("第二、三关：材料、工具结果、事实核对、错误反馈与�
   await startDemo(page, "03-tools");
   await send(page, "查询 agent101 的课程安排，并告诉我日期和教室。");
   await expect(page.getByText("本轮已完成", { exact: true })).toBeVisible();
-  await page.locator(".tool-event summary").click();
+  await page.locator(".tool-event > summary").click();
+  await expect(page.locator(".tool-outcome")).toContainText("A301");
+  await expect(page.locator(".tool-details pre").first()).toBeHidden();
   await expect(page.locator(".tool-details")).toContainText("agent101");
   await page.getByLabel("课程日期", { exact: true }).fill("2026-11-07");
   await page.getByLabel("教室", { exact: true }).fill("错误教室");

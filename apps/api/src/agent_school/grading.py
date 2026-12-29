@@ -1,6 +1,7 @@
 import json
 
 from agent_school.errors import AppError, new_id
+from agent_school.lessons import WORKSHOP_RULES
 
 
 class Grader:
@@ -247,9 +248,13 @@ class Grader:
 
     def evaluate_rule(self, rule):
         kind, params = rule["evaluator"], rule["params"]
-        if kind in ("plan_revised", "memory_lifecycle"):
-            service = self.school.planning if kind == "plan_revised" else self.school.memory
-            activity = service.get(self.attempt["id"])
+        if kind in ("plan_revised", "memory_lifecycle") or kind in WORKSHOP_RULES:
+            service = self.school.activities[self.attempt["lesson_id"]]
+            activity = (
+                service.required_trials(self.attempt["id"])
+                if kind == "harness_reusable"
+                else service.get(self.attempt["id"])
+            )
             if activity["revision"] != self.answers["activity_revision"]:
                 raise AppError("REVISION_CONFLICT", "实训活动已更新，请重新核对后提交。", 409)
             state = activity["state"]
@@ -263,6 +268,14 @@ class Grader:
                 if kind == "plan_revised"
                 else activity["ready_to_submit"]
             )
+            if kind in WORKSHOP_RULES:
+                passed = service.grade(self.attempt["id"], activity, self.frozen)
+                if not passed:
+                    self.details[rule["id"]] = (
+                        activity["next_step"]
+                        if not activity["ready_to_submit"]
+                        else "记录与实际产物不一致，请重新打开本关记录核对来源与文件。"
+                    )
             evidence = {"id": new_id("evidence"), "kind": "activity", "activity": activity}
             self.activity_evidence = activity
             self.evidence.append(evidence)

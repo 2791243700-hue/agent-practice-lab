@@ -1,0 +1,64 @@
+{
+  "schema_version": "0.1.0",
+  "id": "10-scheduling",
+  "version": "1.0.0",
+  "order": 10,
+  "title": "让定时任务失败后安全恢复",
+  "description": "生成并确认一封周报。拨动练习时钟，观察失败、重试和重放，核对收件箱里有几封。",
+  "objectives": [
+    "区分确认失败、结果不明和已经送达。",
+    "重试前查记录，核实同一期只投递一次。"
+  ],
+  "intro_file": "intro.md",
+  "task_file": "task.md",
+  "completion_criteria": [
+    "确认周报和投递范围，触发前收件箱为空。",
+    "观察首次临时失败、下一分钟恢复和同一期重放。",
+    "结合投递记录和收件箱解释为何没有重复。"
+  ],
+  "initial_files": [
+    {
+      "id": "weekly-tasks",
+      "title": "本周待办",
+      "path": "materials/weekly-tasks.md",
+      "media_type": "text/markdown"
+    }
+  ],
+  "allowed_tools": [],
+  "settings_policy": {
+    "editable_fields": [],
+    "defaults": {
+      "system_instruction": "根据随附的本周待办生成简短周报正文，保留原文的星期、事项和先后顺序。不添加日期、地点或其他任务，不声称已经投递。",
+      "temperature": 0.2
+    }
+  },
+  "answer_form": {
+    "kind": "activity_review",
+    "prompt": "同一期触发了两次，收件箱里有几封？哪条记录解释了这个结果？"
+  },
+  "limits": {
+    "max_model_calls": 10,
+    "execution_timeout_seconds": 120,
+    "approval_timeout_seconds": 600
+  },
+  "rules": [
+    {
+      "id": "schedule-recovered-once",
+      "required": true,
+      "message": "首次失败后按期重试成功，重放仍只投递一封。",
+      "evaluator": "schedule_recovered_once",
+      "params": {}
+    }
+  ],
+  "assessment_policy": {
+    "kind": "model",
+    "rubric_version": "1.4.0",
+    "criteria": [
+      {
+        "id": "scheduling-understanding",
+        "title": "能解释怎样避免重复投递",
+        "description": "结合首投失败和恢复记录，说明重试沿用同一期标记，重放先核对已有投递，收件箱同一期仍只有一封。"
+      }
+    ]
+  }
+}

@@ -6,6 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { workshopMessage } from "./workshop-provider.mjs";
 const web = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const root = resolve(web, "../..");
 const token = randomBytes(32).toString("hex");
@@ -154,12 +155,19 @@ const provider = createServer(async (request, response) => {
       model: "browser-scripted-model",
       choices: [{ index: 0, delta, finish_reason: null }],
     });
-    if (probe) {
-      const delta = probeCall
-        ? { ...message, tool_calls: [{ index: 0, ...message.tool_calls[0] }] }
-        : message;
+    const workshop = probe ? null : workshopMessage(body);
+    if (probe || workshop) {
+      const reply = workshop ?? message;
+      const delta = reply.tool_calls
+        ? { ...reply, tool_calls: [{ index: 0, ...reply.tool_calls[0] }] }
+        : reply;
       const end = chunk({});
-      end.choices[0].finish_reason = probeCall ? "tool_calls" : "stop";
+      end.choices[0].finish_reason = reply.tool_calls ? "tool_calls" : "stop";
+      end.usage = {
+        prompt_tokens: 20,
+        completion_tokens: 12,
+        total_tokens: 32,
+      };
       response.end(
         `data: ${JSON.stringify(chunk(delta))}\n\ndata: ${JSON.stringify(end)}\n\ndata: [DONE]\n\n`,
       );

@@ -74,6 +74,10 @@ test("approved card waits for the actual matching successful save result", () =>
     },
   };
   assert.doesNotMatch(html([decided, other]), /已保存 · 工具执行成功/);
+  assert.doesNotMatch(
+    html([decided, { ...completed, run_id: "run-elsewhere" }]),
+    /已保存 · 工具执行成功/,
+  );
   const failed: Event = {
     ...completed,
     payload: {

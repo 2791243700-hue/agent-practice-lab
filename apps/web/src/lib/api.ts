@@ -14,7 +14,7 @@ const hints: Partial<Record<Schema["ErrorCode"], string>> = {
     "该模型未通过标准工具调用检查，请选择支持工具调用的模型。",
   MODEL_NOT_READY: "请先在模型设置中输入 Key，并通过连接检查。",
   CREDENTIAL_MISSING: "Key 已清除或本地服务已重启，请重新输入 Key。",
-  REVISION_CONFLICT: "设置已在其他页面更新，请刷新后再操作。",
+  REVISION_CONFLICT: "另一页或刚结束的操作更新了记录。请核对最新内容后再继续。",
   IDEMPOTENCY_IN_PROGRESS:
     "之前的操作尚未确认结束。请刷新查看状态，避免重复消耗额度。",
   APPROVAL_EXPIRED: "这次批准请求已过期，请查看运行状态后重新发起一轮任务。",
@@ -22,9 +22,13 @@ const hints: Partial<Record<Schema["ErrorCode"], string>> = {
   ATTEMPT_SUPERSEDED: "这是重新开始前的历史实验，请打开新的实验继续。",
 };
 export function errorText(error: unknown): string {
-  return error instanceof ApiError
-    ? `${hints[error.detail.code] ?? error.message}${error.detail.fields.length ? " " + error.detail.fields.map((f) => f.message).join("；") : ""}（${error.detail.code}）`
-    : "无法连接本地服务，请检查启动状态后重试。";
+  if (!(error instanceof ApiError))
+    return "无法连接本地服务，请检查启动状态后重试。";
+  const hint = hints[error.detail.code] ?? error.message;
+  const details = Array.from(
+    new Set(error.detail.fields.map((field) => field.message)),
+  ).filter((text) => text && !hint.includes(text));
+  return [hint, ...details].join(" ") + `（${error.detail.code}）`;
 }
 export const pathId = encodeURIComponent;
 // Retain idempotency keys after ambiguous failures; cache body digests, never credential text.

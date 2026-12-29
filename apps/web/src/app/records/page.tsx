@@ -5,6 +5,7 @@ import { ArrowRight } from "lucide-react";
 import { allPages, api, pathId } from "@/lib/api";
 import type { Schema } from "@/lib/types";
 import { LearningStatus } from "@/components/learning-status";
+import { shanghaiTime } from "@/components/workshops/types";
 import { ErrorBox, Heading, Loading, useAction } from "@/components/ui";
 export default function Records() {
   const [attempts, setAttempts] = useState<Schema["AttemptListItem"][] | null>(
@@ -60,6 +61,12 @@ export default function Records() {
                     ? `最近任务：${a.latest_task_preview}`
                     : "尚未发送任务"}
                 </p>
+                {a.next_review_at && (
+                  <p className="small success-text">
+                    复用提醒 · {shanghaiTime(a.next_review_at)}（上海时间） ·
+                    打开这版设计，换一份材料
+                  </p>
+                )}
               </div>
               <Link
                 className="button secondary"

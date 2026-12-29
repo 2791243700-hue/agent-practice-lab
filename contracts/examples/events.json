@@ -861,6 +861,956 @@
           }
         }
       }
+    ],
+    "connectors-demo": [
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ea",
+        "attempt_id": "attempt-000000000000000000000000000003e8",
+        "seq": 1,
+        "mode": "demo",
+        "kind": "run.started",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "status": "running"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ea",
+        "attempt_id": "attempt-000000000000000000000000000003e8",
+        "seq": 2,
+        "mode": "demo",
+        "kind": "tool.requested",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "call": {
+            "id": "demo-call-1",
+            "name": "query_calendar",
+            "arguments": {
+              "event_id": "course-report"
+            }
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ea",
+        "attempt_id": "attempt-000000000000000000000000000003e8",
+        "seq": 3,
+        "mode": "demo",
+        "kind": "tool.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "result": {
+            "call_id": "demo-call-1",
+            "name": "query_calendar",
+            "status": "ok",
+            "data": {
+              "receipt_id": "receipt-000000000000000000000000000003eb",
+              "event": {
+                "id": "course-report",
+                "title": "课程汇报",
+                "starts_at": "2026-12-11T15:00:00+08:00",
+                "room": "研讨室 302"
+              },
+              "grant_id": "grant-000000000000000000000000000003e9",
+              "run_id": "run-000000000000000000000000000003ea",
+              "adapter": "api",
+              "steps": [
+                "GET /events/course-report"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ea",
+        "attempt_id": "attempt-000000000000000000000000000003e8",
+        "seq": 4,
+        "mode": "demo",
+        "kind": "message.delta",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "demo-message",
+          "delta": "日历回执显示，课程汇报安排在 2026-12-11 15:00（上海时间），地点是研讨室 302。"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ea",
+        "attempt_id": "attempt-000000000000000000000000000003e8",
+        "seq": 5,
+        "mode": "demo",
+        "kind": "message.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "demo-message",
+          "role": "assistant",
+          "content": "日历回执显示，课程汇报安排在 2026-12-11 15:00（上海时间），地点是研讨室 302。"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ea",
+        "attempt_id": "attempt-000000000000000000000000000003e8",
+        "seq": 6,
+        "mode": "demo",
+        "kind": "run.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "status": "completed",
+          "usage": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "model_calls": 0
+          }
+        }
+      }
+    ],
+    "calendar-mcp-demo": [
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ec",
+        "attempt_id": "attempt-000000000000000000000000000003e8",
+        "seq": 1,
+        "mode": "demo",
+        "kind": "run.started",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "status": "running"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ec",
+        "attempt_id": "attempt-000000000000000000000000000003e8",
+        "seq": 2,
+        "mode": "demo",
+        "kind": "tool.requested",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "call": {
+            "id": "demo-call-1",
+            "name": "query_calendar",
+            "arguments": {
+              "event_id": "course-report"
+            }
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ec",
+        "attempt_id": "attempt-000000000000000000000000000003e8",
+        "seq": 3,
+        "mode": "demo",
+        "kind": "tool.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "result": {
+            "call_id": "demo-call-1",
+            "name": "query_calendar",
+            "status": "ok",
+            "data": {
+              "receipt_id": "receipt-000000000000000000000000000003ed",
+              "event": {
+                "id": "course-report",
+                "title": "课程汇报",
+                "starts_at": "2026-12-11T15:00:00+08:00",
+                "room": "研讨室 302"
+              },
+              "grant_id": "grant-000000000000000000000000000003e9",
+              "run_id": "run-000000000000000000000000000003ec",
+              "adapter": "mcp",
+              "steps": [
+                "initialize",
+                "notifications/initialized",
+                "tools/list",
+                "tools/call"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ec",
+        "attempt_id": "attempt-000000000000000000000000000003e8",
+        "seq": 4,
+        "mode": "demo",
+        "kind": "message.delta",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "demo-message",
+          "delta": "日历回执显示，课程汇报安排在 2026-12-11 15:00（上海时间），地点是研讨室 302。"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ec",
+        "attempt_id": "attempt-000000000000000000000000000003e8",
+        "seq": 5,
+        "mode": "demo",
+        "kind": "message.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "demo-message",
+          "role": "assistant",
+          "content": "日历回执显示，课程汇报安排在 2026-12-11 15:00（上海时间），地点是研讨室 302。"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ec",
+        "attempt_id": "attempt-000000000000000000000000000003e8",
+        "seq": 6,
+        "mode": "demo",
+        "kind": "run.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "status": "completed",
+          "usage": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "model_calls": 0
+          }
+        }
+      }
+    ],
+    "retrieval-demo": [
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f0",
+        "attempt_id": "attempt-000000000000000000000000000003ee",
+        "seq": 1,
+        "mode": "demo",
+        "kind": "run.started",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "status": "running"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f0",
+        "attempt_id": "attempt-000000000000000000000000000003ee",
+        "seq": 2,
+        "mode": "demo",
+        "kind": "tool.requested",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "call": {
+            "id": "demo-call-1",
+            "name": "search_passages",
+            "arguments": {
+              "query": "实验室访客登记 人数"
+            }
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f0",
+        "attempt_id": "attempt-000000000000000000000000000003ee",
+        "seq": 3,
+        "mode": "demo",
+        "kind": "tool.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "result": {
+            "call_id": "demo-call-1",
+            "name": "search_passages",
+            "status": "ok",
+            "data": {
+              "query": "实验室访客登记 人数",
+              "index_version": "bigrams-1-67f476dd4fb1a125",
+              "passages": [
+                {
+                  "passage_id": "handbook-current-3",
+                  "source_id": "handbook-current",
+                  "title": "实验室手册 · 现行版",
+                  "version": "实验室手册 · 2026 年秋季起生效\n",
+                  "section": "§3 访客登记",
+                  "text": "访客到访须携带有效证件，在前台完成登记。访客相关问题请向实验室管理员咨询。",
+                  "context": "# 实验室手册 · 2026 年秋季起生效\n\n## §1 适用范围\n本手册适用于课程实验室。新规定生效后，旧版手册停止使用。\n\n## §2 预约期限\n预约实验室须至少提前 2 个工作日向管理员提交申请。周末和节假日不算工作日。\n\n## §3 访客登记\n访客到访须携带有效证件，在前台完成登记。访客相关问题请向实验室管理员咨询。",
+                  "score": 22
+                },
+                {
+                  "passage_id": "handbook-current-1",
+                  "source_id": "handbook-current",
+                  "title": "实验室手册 · 现行版",
+                  "version": "实验室手册 · 2026 年秋季起生效\n",
+                  "section": "§1 适用范围",
+                  "text": "本手册适用于课程实验室。新规定生效后，旧版手册停止使用。",
+                  "context": "# 实验室手册 · 2026 年秋季起生效\n\n## §1 适用范围\n本手册适用于课程实验室。新规定生效后，旧版手册停止使用。\n\n## §2 预约期限\n预约实验室须至少提前 2 个工作日向管理员提交申请。周末和节假日不算工作日。\n\n## §3 访客登记\n访客到访须携带有效证件，在前台完成登记。访客相关问题请向实验室管理员咨询。",
+                  "score": 6
+                },
+                {
+                  "passage_id": "handbook-current-2",
+                  "source_id": "handbook-current",
+                  "title": "实验室手册 · 现行版",
+                  "version": "实验室手册 · 2026 年秋季起生效\n",
+                  "section": "§2 预约期限",
+                  "text": "预约实验室须至少提前 2 个工作日向管理员提交申请。周末和节假日不算工作日。",
+                  "context": "# 实验室手册 · 2026 年秋季起生效\n\n## §1 适用范围\n本手册适用于课程实验室。新规定生效后，旧版手册停止使用。\n\n## §2 预约期限\n预约实验室须至少提前 2 个工作日向管理员提交申请。周末和节假日不算工作日。\n\n## §3 访客登记\n访客到访须携带有效证件，在前台完成登记。访客相关问题请向实验室管理员咨询。",
+                  "score": 6
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f0",
+        "attempt_id": "attempt-000000000000000000000000000003ee",
+        "seq": 4,
+        "mode": "demo",
+        "kind": "tool.requested",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "call": {
+            "id": "demo-call-2",
+            "name": "answer_with_sources",
+            "arguments": {
+              "question": "visitors",
+              "conclusion": "insufficient",
+              "amount": null,
+              "unit": "unknown",
+              "passage_ids": [
+                "handbook-current-3"
+              ],
+              "follow_up": "请向实验室管理员确认允许携带的访客人数。"
+            }
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f0",
+        "attempt_id": "attempt-000000000000000000000000000003ee",
+        "seq": 5,
+        "mode": "demo",
+        "kind": "tool.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "result": {
+            "call_id": "demo-call-2",
+            "name": "answer_with_sources",
+            "status": "ok",
+            "data": {
+              "question": "visitors",
+              "conclusion": "insufficient",
+              "amount": null,
+              "unit": "unknown",
+              "passage_ids": [
+                "handbook-current-3"
+              ],
+              "follow_up": "请向实验室管理员确认允许携带的访客人数。",
+              "run_id": "run-000000000000000000000000000003f0",
+              "passages": [
+                {
+                  "passage_id": "handbook-current-3",
+                  "source_id": "handbook-current",
+                  "title": "实验室手册 · 现行版",
+                  "version": "实验室手册 · 2026 年秋季起生效\n",
+                  "section": "§3 访客登记",
+                  "text": "访客到访须携带有效证件，在前台完成登记。访客相关问题请向实验室管理员咨询。",
+                  "context": "# 实验室手册 · 2026 年秋季起生效\n\n## §1 适用范围\n本手册适用于课程实验室。新规定生效后，旧版手册停止使用。\n\n## §2 预约期限\n预约实验室须至少提前 2 个工作日向管理员提交申请。周末和节假日不算工作日。\n\n## §3 访客登记\n访客到访须携带有效证件，在前台完成登记。访客相关问题请向实验室管理员咨询。",
+                  "score": 22
+                }
+              ],
+              "query": "实验室访客登记 人数",
+              "index_version": "bigrams-1-67f476dd4fb1a125"
+            }
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f0",
+        "attempt_id": "attempt-000000000000000000000000000003ee",
+        "seq": 6,
+        "mode": "demo",
+        "kind": "message.delta",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "demo-message",
+          "delta": "现行手册 §3 只写了登记要求，没有说明可以带几人。请向实验室管理员确认允许携带的访客人数。"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f0",
+        "attempt_id": "attempt-000000000000000000000000000003ee",
+        "seq": 7,
+        "mode": "demo",
+        "kind": "message.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "demo-message",
+          "role": "assistant",
+          "content": "现行手册 §3 只写了登记要求，没有说明可以带几人。请向实验室管理员确认允许携带的访客人数。"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f0",
+        "attempt_id": "attempt-000000000000000000000000000003ee",
+        "seq": 8,
+        "mode": "demo",
+        "kind": "run.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "status": "completed",
+          "usage": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "model_calls": 0
+          }
+        }
+      }
+    ],
+    "retrieval-booking-demo": [
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ef",
+        "attempt_id": "attempt-000000000000000000000000000003ee",
+        "seq": 1,
+        "mode": "demo",
+        "kind": "run.started",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "status": "running"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ef",
+        "attempt_id": "attempt-000000000000000000000000000003ee",
+        "seq": 2,
+        "mode": "demo",
+        "kind": "tool.requested",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "call": {
+            "id": "demo-call-1",
+            "name": "search_passages",
+            "arguments": {
+              "query": "实验室 预约 提前 工作日"
+            }
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ef",
+        "attempt_id": "attempt-000000000000000000000000000003ee",
+        "seq": 3,
+        "mode": "demo",
+        "kind": "tool.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "result": {
+            "call_id": "demo-call-1",
+            "name": "search_passages",
+            "status": "ok",
+            "data": {
+              "query": "实验室 预约 提前 工作日",
+              "index_version": "bigrams-1-67f476dd4fb1a125",
+              "passages": [
+                {
+                  "passage_id": "handbook-current-2",
+                  "source_id": "handbook-current",
+                  "title": "实验室手册 · 现行版",
+                  "version": "实验室手册 · 2026 年秋季起生效\n",
+                  "section": "§2 预约期限",
+                  "text": "预约实验室须至少提前 2 个工作日向管理员提交申请。周末和节假日不算工作日。",
+                  "context": "# 实验室手册 · 2026 年秋季起生效\n\n## §1 适用范围\n本手册适用于课程实验室。新规定生效后，旧版手册停止使用。\n\n## §2 预约期限\n预约实验室须至少提前 2 个工作日向管理员提交申请。周末和节假日不算工作日。\n\n## §3 访客登记\n访客到访须携带有效证件，在前台完成登记。访客相关问题请向实验室管理员咨询。",
+                  "score": 18
+                },
+                {
+                  "passage_id": "handbook-old-2",
+                  "source_id": "handbook-old",
+                  "title": "实验室手册 · 旧版（已失效）",
+                  "version": "实验室手册 · 2025 年旧版，已失效\n",
+                  "section": "§2 预约期限",
+                  "text": "预约实验室须提前 1 天提交申请。",
+                  "context": "# 实验室手册 · 2025 年旧版，已失效\n\n## §1 适用范围\n保留作历史参考，已被新版替代。\n\n## §2 预约期限\n预约实验室须提前 1 天提交申请。",
+                  "score": 14
+                },
+                {
+                  "passage_id": "handbook-current-1",
+                  "source_id": "handbook-current",
+                  "title": "实验室手册 · 现行版",
+                  "version": "实验室手册 · 2026 年秋季起生效\n",
+                  "section": "§1 适用范围",
+                  "text": "本手册适用于课程实验室。新规定生效后，旧版手册停止使用。",
+                  "context": "# 实验室手册 · 2026 年秋季起生效\n\n## §1 适用范围\n本手册适用于课程实验室。新规定生效后，旧版手册停止使用。\n\n## §2 预约期限\n预约实验室须至少提前 2 个工作日向管理员提交申请。周末和节假日不算工作日。\n\n## §3 访客登记\n访客到访须携带有效证件，在前台完成登记。访客相关问题请向实验室管理员咨询。",
+                  "score": 6
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ef",
+        "attempt_id": "attempt-000000000000000000000000000003ee",
+        "seq": 4,
+        "mode": "demo",
+        "kind": "tool.requested",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "call": {
+            "id": "demo-call-2",
+            "name": "answer_with_sources",
+            "arguments": {
+              "question": "booking",
+              "conclusion": "specified",
+              "amount": 2,
+              "unit": "working_days",
+              "passage_ids": [
+                "handbook-current-2"
+              ],
+              "follow_up": ""
+            }
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ef",
+        "attempt_id": "attempt-000000000000000000000000000003ee",
+        "seq": 5,
+        "mode": "demo",
+        "kind": "tool.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "result": {
+            "call_id": "demo-call-2",
+            "name": "answer_with_sources",
+            "status": "ok",
+            "data": {
+              "question": "booking",
+              "conclusion": "specified",
+              "amount": 2,
+              "unit": "working_days",
+              "passage_ids": [
+                "handbook-current-2"
+              ],
+              "follow_up": "",
+              "run_id": "run-000000000000000000000000000003ef",
+              "passages": [
+                {
+                  "passage_id": "handbook-current-2",
+                  "source_id": "handbook-current",
+                  "title": "实验室手册 · 现行版",
+                  "version": "实验室手册 · 2026 年秋季起生效\n",
+                  "section": "§2 预约期限",
+                  "text": "预约实验室须至少提前 2 个工作日向管理员提交申请。周末和节假日不算工作日。",
+                  "context": "# 实验室手册 · 2026 年秋季起生效\n\n## §1 适用范围\n本手册适用于课程实验室。新规定生效后，旧版手册停止使用。\n\n## §2 预约期限\n预约实验室须至少提前 2 个工作日向管理员提交申请。周末和节假日不算工作日。\n\n## §3 访客登记\n访客到访须携带有效证件，在前台完成登记。访客相关问题请向实验室管理员咨询。",
+                  "score": 18
+                }
+              ],
+              "query": "实验室 预约 提前 工作日",
+              "index_version": "bigrams-1-67f476dd4fb1a125"
+            }
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ef",
+        "attempt_id": "attempt-000000000000000000000000000003ee",
+        "seq": 6,
+        "mode": "demo",
+        "kind": "message.delta",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "demo-message",
+          "delta": "按现行手册 §2，预约实验室须至少提前 2 个工作日。"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ef",
+        "attempt_id": "attempt-000000000000000000000000000003ee",
+        "seq": 7,
+        "mode": "demo",
+        "kind": "message.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "demo-message",
+          "role": "assistant",
+          "content": "按现行手册 §2，预约实验室须至少提前 2 个工作日。"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003ef",
+        "attempt_id": "attempt-000000000000000000000000000003ee",
+        "seq": 8,
+        "mode": "demo",
+        "kind": "run.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "status": "completed",
+          "usage": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "model_calls": 0
+          }
+        }
+      }
+    ],
+    "collaboration-demo": [
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f2",
+        "attempt_id": "attempt-000000000000000000000000000003f1",
+        "seq": 1,
+        "mode": "demo",
+        "kind": "run.started",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "status": "running"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f2",
+        "attempt_id": "attempt-000000000000000000000000000003f1",
+        "seq": 2,
+        "mode": "demo",
+        "kind": "message.delta",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "draft-demo-message",
+          "delta": "各位同学，周五 15:00 请到 A301 参加课程汇报。"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f2",
+        "attempt_id": "attempt-000000000000000000000000000003f1",
+        "seq": 3,
+        "mode": "demo",
+        "kind": "message.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "draft-demo-message",
+          "role": "assistant",
+          "content": "各位同学，周五 15:00 请到 A301 参加课程汇报。"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f2",
+        "attempt_id": "attempt-000000000000000000000000000003f1",
+        "seq": 4,
+        "mode": "demo",
+        "kind": "message.delta",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "review-demo-message",
+          "delta": "依据更正单，教室应从 A301 改为 B204，时间保持不变。"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f2",
+        "attempt_id": "attempt-000000000000000000000000000003f1",
+        "seq": 5,
+        "mode": "demo",
+        "kind": "message.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "review-demo-message",
+          "role": "assistant",
+          "content": "依据更正单，教室应从 A301 改为 B204，时间保持不变。"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f2",
+        "attempt_id": "attempt-000000000000000000000000000003f1",
+        "seq": 6,
+        "mode": "demo",
+        "kind": "message.delta",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "revision-demo-message",
+          "delta": "各位同学，周五 15:00 请到 B204 参加课程汇报。"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f2",
+        "attempt_id": "attempt-000000000000000000000000000003f1",
+        "seq": 7,
+        "mode": "demo",
+        "kind": "message.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "revision-demo-message",
+          "role": "assistant",
+          "content": "各位同学，周五 15:00 请到 B204 参加课程汇报。"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f2",
+        "attempt_id": "attempt-000000000000000000000000000003f1",
+        "seq": 8,
+        "mode": "demo",
+        "kind": "run.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "status": "completed",
+          "usage": {
+            "model_calls": 0,
+            "input_tokens": null,
+            "output_tokens": null
+          }
+        }
+      }
+    ],
+    "scheduling-demo": [
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f7",
+        "attempt_id": "attempt-000000000000000000000000000003f6",
+        "seq": 1,
+        "mode": "demo",
+        "kind": "run.started",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "status": "running"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f7",
+        "attempt_id": "attempt-000000000000000000000000000003f6",
+        "seq": 2,
+        "mode": "demo",
+        "kind": "message.delta",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "demo-message",
+          "delta": "本周待办\n\n- 周三提交读书报告。\n- 周五参加小组汇报。"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f7",
+        "attempt_id": "attempt-000000000000000000000000000003f6",
+        "seq": 3,
+        "mode": "demo",
+        "kind": "message.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "demo-message",
+          "role": "assistant",
+          "content": "本周待办\n\n- 周三提交读书报告。\n- 周五参加小组汇报。"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-000000000000000000000000000003f7",
+        "attempt_id": "attempt-000000000000000000000000000003f6",
+        "seq": 4,
+        "mode": "demo",
+        "kind": "run.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "status": "completed",
+          "usage": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "model_calls": 0
+          }
+        }
+      }
+    ],
+    "harness-demo": [
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-00000000000000000000000000000400",
+        "attempt_id": "attempt-000000000000000000000000000003fa",
+        "seq": 1,
+        "mode": "demo",
+        "kind": "run.started",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "status": "running"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-00000000000000000000000000000400",
+        "attempt_id": "attempt-000000000000000000000000000003fa",
+        "seq": 2,
+        "mode": "demo",
+        "kind": "tool.requested",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "call": {
+            "id": "demo-call-1",
+            "name": "save_harness_output",
+            "arguments": {
+              "rows": [
+                {
+                  "label": "行动",
+                  "value": "检查投影"
+                },
+                {
+                  "label": "分工",
+                  "value": "小红"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-00000000000000000000000000000400",
+        "attempt_id": "attempt-000000000000000000000000000003fa",
+        "seq": 3,
+        "mode": "demo",
+        "kind": "approval.requested",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "approval": {
+            "id": "approval-00000000000000000000000000000401",
+            "run_id": "run-00000000000000000000000000000400",
+            "call_id": "demo-call-1",
+            "tool_name": "save_harness_output",
+            "arguments": {
+              "case": "B",
+              "version": 1,
+              "destination": "harness-v1-B-000003ff.md",
+              "preview": "# 我的分工清单 · 输入 B\n\n设计第 1 版\n\n| 栏目 | 内容 | 依据 |\n| --- | --- | --- |\n| 行动 | 检查投影 | 原文第 2 行 · 事项 |\n| 分工 | 小红 | 本人补充 · 负责人 |\n\n核对提醒 · 核对负责人后再分享\n"
+            },
+            "status": "pending",
+            "decision": null,
+            "created_at": "2026-12-15T02:00:00Z",
+            "expires_at": "2026-12-15T02:10:00Z",
+            "decided_at": null
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-00000000000000000000000000000400",
+        "attempt_id": "attempt-000000000000000000000000000003fa",
+        "seq": 4,
+        "mode": "demo",
+        "kind": "approval.decided",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "approval": {
+            "id": "approval-00000000000000000000000000000401",
+            "run_id": "run-00000000000000000000000000000400",
+            "call_id": "demo-call-1",
+            "tool_name": "save_harness_output",
+            "arguments": {
+              "case": "B",
+              "version": 1,
+              "destination": "harness-v1-B-000003ff.md",
+              "preview": "# 我的分工清单 · 输入 B\n\n设计第 1 版\n\n| 栏目 | 内容 | 依据 |\n| --- | --- | --- |\n| 行动 | 检查投影 | 原文第 2 行 · 事项 |\n| 分工 | 小红 | 本人补充 · 负责人 |\n\n核对提醒 · 核对负责人后再分享\n"
+            },
+            "status": "approved",
+            "decision": "approve",
+            "created_at": "2026-12-15T02:00:00Z",
+            "expires_at": "2026-12-15T02:10:00Z",
+            "decided_at": "2026-12-15T02:00:00Z"
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-00000000000000000000000000000400",
+        "attempt_id": "attempt-000000000000000000000000000003fa",
+        "seq": 5,
+        "mode": "demo",
+        "kind": "tool.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "result": {
+            "call_id": "demo-call-1",
+            "name": "save_harness_output",
+            "status": "ok",
+            "data": {
+              "file": {
+                "id": "file-00000000000000000000000000000402",
+                "kind": "artifact",
+                "source_id": null,
+                "title": "设计验证 · harness-v1-B-000003ff.md",
+                "display_path": "artifacts/harness-v1-B-000003ff.md",
+                "media_type": "text/markdown",
+                "size_bytes": 247,
+                "sha256": "51616a957cc0019a009acd137d95ef45ef266dc8a0e2cc415286c704926d0338",
+                "created_at": "2026-12-15T02:00:00Z"
+              },
+              "version": 1,
+              "case_id": "case-000000000000000000000000000003ff",
+              "preview": "# 我的分工清单 · 输入 B\n\n设计第 1 版\n\n| 栏目 | 内容 | 依据 |\n| --- | --- | --- |\n| 行动 | 检查投影 | 原文第 2 行 · 事项 |\n| 分工 | 小红 | 本人补充 · 负责人 |\n\n核对提醒 · 核对负责人后再分享\n",
+              "run_id": "run-00000000000000000000000000000400",
+              "call_id": "demo-call-1"
+            }
+          }
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-00000000000000000000000000000400",
+        "attempt_id": "attempt-000000000000000000000000000003fa",
+        "seq": 6,
+        "mode": "demo",
+        "kind": "message.delta",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "demo-message",
+          "delta": "文件已经写入本次实训的工作区。请打开实际文件核对每一栏。\n\n# 我的分工清单 · 输入 B\n\n设计第 1 版\n\n| 栏目 | 内容 | 依据 |\n| --- | --- | --- |\n| 行动 | 检查投影 | 原文第 2 行 · 事项 |\n| 分工 | 小红 | 本人补充 · 负责人 |\n\n核对提醒 · 核对负责人后再分享\n"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-00000000000000000000000000000400",
+        "attempt_id": "attempt-000000000000000000000000000003fa",
+        "seq": 7,
+        "mode": "demo",
+        "kind": "message.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "message_id": "demo-message",
+          "role": "assistant",
+          "content": "文件已经写入本次实训的工作区。请打开实际文件核对每一栏。\n\n# 我的分工清单 · 输入 B\n\n设计第 1 版\n\n| 栏目 | 内容 | 依据 |\n| --- | --- | --- |\n| 行动 | 检查投影 | 原文第 2 行 · 事项 |\n| 分工 | 小红 | 本人补充 · 负责人 |\n\n核对提醒 · 核对负责人后再分享\n"
+        }
+      },
+      {
+        "schema_version": "0.1.0",
+        "run_id": "run-00000000000000000000000000000400",
+        "attempt_id": "attempt-000000000000000000000000000003fa",
+        "seq": 8,
+        "mode": "demo",
+        "kind": "run.completed",
+        "created_at": "2026-12-15T02:00:00Z",
+        "payload": {
+          "status": "completed",
+          "usage": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "model_calls": 0
+          }
+        }
+      }
     ]
   }
 }

@@ -43,14 +43,19 @@ try {
   const lessons = await (
     await fetch("http://127.0.0.1:3200/api/v1/lessons")
   ).json();
-  if (lessons.items.length !== 4)
+  const expected = Array.from({ length: 11 }, (_, index) => index + 1);
+  if (
+    lessons.items.length !== expected.length ||
+    lessons.items.some((lesson, index) => lesson.order !== expected[index])
+  ) {
     throw new Error(
-      "Expected four courses through the launcher's private token",
+      "Expected lessons 01–11 in sequence through the same-origin proxy",
     );
+  }
   const page = await fetch("http://127.0.0.1:3200");
   if (!page.ok) throw new Error("Home page unavailable");
   console.log(
-    "Windows launcher + Next.js dev + API proxy smoke: PASS (4 courses, HTTP 200).",
+    "Windows launcher + Next.js dev + API proxy smoke: PASS (11 courses, HTTP 200).",
   );
 } finally {
   powershell("stop.ps1");
