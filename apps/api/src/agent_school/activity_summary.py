@@ -4,9 +4,9 @@ from datetime import datetime, timedelta, timezone
 
 
 def local_time(value):
-    return (
-        datetime.fromisoformat(value).astimezone(timezone(timedelta(hours=8))).strftime("%m 月 %d 日 %H:%M")
-    )
+    # Some Windows Python 3.11 locales cannot encode Chinese strftime literals.
+    local = datetime.fromisoformat(value).astimezone(timezone(timedelta(hours=8)))
+    return f"{local.month:02d} 月 {local.day:02d} 日 {local.hour:02d}:{local.minute:02d}"
 
 
 def activity_summary(activity):

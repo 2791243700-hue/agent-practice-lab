@@ -10,6 +10,21 @@ from test_grading import submit
 from test_runs import start, wait_run
 
 
+def test_summary_dates_cross_midnight_in_shanghai_even_with_an_ascii_locale(monkeypatch):
+    from datetime import datetime
+
+    from agent_school import activity_summary
+
+    class AsciiLocaleTime(datetime):
+        def strftime(self, fmt):
+            fmt.encode("ascii")
+            return super().strftime(fmt)
+
+    monkeypatch.setattr(activity_summary, "datetime", AsciiLocaleTime)
+    assert activity_summary.local_time("2026-12-31T16:05:59Z") == "01 月 01 日 00:05"
+    assert activity_summary.local_time("2026-12-07T08:01:00+08:00") == "12 月 07 日 08:01"
+
+
 def test_export_freezes_learning_data_and_excludes_model_connections(client):
     configure(client, make_profile(client))
     a = create_attempt(client)

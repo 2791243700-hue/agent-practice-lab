@@ -67,7 +67,9 @@ def test_six_lesson_upgrade_preserves_old_learning_and_is_repeatable(config, tmp
                 wait_run(client, start(client, lab.attempt, "列出目标、截止日期和来源。", key())["id"])
                 again = submit(client, lab.attempt, answers, key())
                 assert again["evaluation_passed"] and not again["passed"]
-            export = post(client, "/attempts/" + lab.id + "/exports", {"expected_revision": 1}, key()).json()
+            response = post(client, "/attempts/" + lab.id + "/exports", {"expected_revision": 1}, key())
+            assert response.status_code == 201, response.text
+            export = response.json()
             with zipfile.ZipFile(
                 io.BytesIO(client.get("/api/v1/exports/" + export["id"] + "/download").content)
             ) as archive:
@@ -85,9 +87,11 @@ def test_five_workshops_export_readable_evidence_without_another_run(client, les
         perform(lab)
     saved = lab.submit()
     before = len(lab.school.store.list("run"))
-    export = post(
+    response = post(
         client, "/attempts/" + lab.id + "/exports", {"expected_revision": lab.attempt["revision"]}, key()
-    ).json()
+    )
+    assert response.status_code == 201, response.text
+    export = response.json()
     with zipfile.ZipFile(
         io.BytesIO(client.get("/api/v1/exports/" + export["id"] + "/download").content)
     ) as archive:
